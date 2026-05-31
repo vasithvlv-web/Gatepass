@@ -1,0 +1,2414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>OneStop GatePass Matrix Suite</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --brand: #0f4c81;
+      --brand-light: #e8f1fb;
+      --brand-mid: #1e6fba;
+      --success: #059669;
+      --success-bg: #d1fae5;
+      --warning: #d97706;
+      --warning-bg: #fef3c7;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+      --info: #0891b2;
+      --info-bg: #cffafe;
+      --surface: #ffffff;
+      --bg: #f1f5f9;
+      --bg2: #e8edf4;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-2: #475569;
+      --text-3: #94a3b8;
+      --sidebar-w: 265px;
+      --topbar-h: 62px;
+      --mono: 'IBM Plex Mono', monospace;
+      --body: 'Outfit', sans-serif;
+      --radius: 10px;
+      --radius-lg: 14px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+      --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: var(--body); background: var(--bg); color: var(--text); overflow-x: hidden; font-size: 14px; line-height: 1.6; -webkit-text-size-adjust: 100%; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* ══ AUTH ══ */
+    #authContainer {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0a2f52 0%, #0f4c81 50%, #1a6baa 100%);
+      display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+    }
+    #authContainer::before {
+      content: ''; position: absolute; inset: 0;
+      background-image: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 44px 44px;
+    }
+    .auth-card {
+      background: var(--surface); border-radius: 18px;
+      padding: 2.5rem 2rem; width: 100%; max-width: 400px; margin: 1rem;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.35); position: relative; z-index: 1;
+    }
+    .auth-logo-ring { width: 64px; height: 64px; background: var(--brand-light); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.25rem; }
+    .auth-logo-ring i { color: var(--brand); font-size: 1.75rem; }
+    .auth-card h3 { font-weight: 700; color: var(--text); font-size: 1.35rem; }
+    .auth-card p { color: var(--text-2); font-size: 0.82rem; }
+    .form-label { font-size: 0.75rem; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 5px; }
+    .form-control, .form-select {
+      border: 1.5px solid var(--border); border-radius: var(--radius);
+      font-size: 13.5px; padding: 9px 14px; color: var(--text);
+      background: var(--bg); font-family: var(--body);
+      transition: border-color 0.18s, box-shadow 0.18s;
+    }
+    .form-control:focus, .form-select:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(15,76,129,0.12); background: #fff; outline: none; }
+    .form-control::placeholder { color: var(--text-3); }
+    .btn-brand { background: var(--brand); color: #fff; border: none; border-radius: var(--radius); font-weight: 700; font-size: 13px; padding: 11px 20px; font-family: var(--body); letter-spacing: 0.04em; transition: all 0.18s; cursor: pointer; }
+    .btn-brand:hover { background: var(--brand-mid); }
+    .btn-brand:disabled { opacity: 0.6; cursor: not-allowed; }
+    .auth-error { background: var(--danger-bg); border: 1px solid #fca5a5; border-radius: var(--radius); color: var(--danger); padding: 9px 14px; font-size: 12.5px; margin-bottom: 1rem; display: none; align-items: center; gap: 6px; }
+
+    /* ══ APP LAYOUT ══ */
+    #appContainer { display: none; }
+
+    /* ── SIDEBAR ── */
+    #sidebar {
+      width: var(--sidebar-w); height: 100vh;
+      position: fixed; top: 0; left: 0;
+      background: var(--surface); border-right: 1px solid var(--border);
+      z-index: 200; display: flex; flex-direction: column;
+      transition: transform 0.3s ease; overflow: hidden;
+    }
+    .sidebar-logo { padding: 1.1rem 1.25rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+    .logo-mark { display: flex; align-items: center; gap: 10px; }
+    .logo-icon { width: 38px; height: 38px; background: var(--brand); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 16px; }
+    .logo-text { font-family: var(--mono); font-size: 1rem; color: var(--brand); font-weight: 700; line-height: 1.1; }
+    .logo-sub { font-size: 0.62rem; color: var(--text-3); letter-spacing: 0.08em; text-transform: uppercase; }
+    .sidebar-close-btn { display: none; background: none; border: none; color: var(--text-3); font-size: 18px; cursor: pointer; padding: 4px; }
+    .user-strip { margin: 0.75rem; padding: 10px 12px; background: var(--brand-light); border: 1px solid #c3d9f0; border-radius: var(--radius); display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .user-avatar { width: 34px; height: 34px; background: var(--brand); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+    .user-name { font-size: 12.5px; font-weight: 700; color: var(--text); line-height: 1.2; }
+    .user-role { font-size: 10.5px; color: var(--brand); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    .nav-section { overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; padding-bottom: 0.5rem; }
+    .nav-group-label { font-size: 10px; font-weight: 800; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.1em; padding: 14px 20px 5px; }
+    .nav-link { display: flex; align-items: center; gap: 10px; padding: 9.5px 20px; color: var(--text-2); text-decoration: none; font-size: 13.5px; font-weight: 500; border-left: 3px solid transparent; transition: all 0.15s; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .nav-link:hover { background: var(--bg); color: var(--text); }
+    .nav-link.active { background: var(--brand-light); color: var(--brand); font-weight: 700; border-left-color: var(--brand); }
+    .nav-link i { width: 18px; text-align: center; font-size: 14px; flex-shrink: 0; }
+    .sidebar-footer { padding: 0.75rem; border-top: 1px solid var(--border); flex-shrink: 0; }
+    .logout-btn { width: 100%; display: flex; align-items: center; gap: 8px; background: var(--danger-bg); border: 1px solid #fca5a5; border-radius: var(--radius); color: var(--danger); padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.15s; font-family: var(--body); }
+    .logout-btn:hover { background: #fecaca; }
+
+    /* ── TOPBAR ── */
+    #topbar { position: fixed; top: 0; left: var(--sidebar-w); right: 0; height: var(--topbar-h); background: var(--surface); border-bottom: 1px solid var(--border); z-index: 100; display: flex; align-items: center; padding: 0 1.5rem; gap: 12px; box-shadow: var(--shadow); }
+    .topbar-toggle { display: none; background: none; border: none; color: var(--text-2); font-size: 20px; cursor: pointer; padding: 4px; -webkit-tap-highlight-color: transparent; }
+    .topbar-brand { font-size: 13px; font-weight: 600; color: var(--text-2); display: flex; align-items: center; gap: 8px; }
+    .topbar-brand i { color: var(--text-3); }
+    .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .clock-chip { font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: var(--brand); background: var(--brand-light); border: 1px solid #c3d9f0; border-radius: 6px; padding: 4px 10px; }
+
+    /* ── MAIN ── */
+    #mainContent { margin-left: var(--sidebar-w); margin-top: var(--topbar-h); padding: 1.5rem; min-height: calc(100vh - var(--topbar-h)); }
+
+    /* ── PANES ── */
+    .app-pane { display: none; animation: paneIn 0.25s ease; }
+    .app-pane.visible { display: block; }
+    @keyframes paneIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ── PAGE HEADER ── */
+    .page-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 10px; }
+    .page-title { font-family: var(--mono); font-size: 1rem; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 9px; }
+    .page-title i { color: var(--brand); }
+    .page-sub { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+
+    /* ══ DASHBOARD CARDS ══ */
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.1rem 1.25rem; display: flex; align-items: center; gap: 14px; box-shadow: var(--shadow); position: relative; overflow: hidden; transition: transform 0.15s, box-shadow 0.15s; }
+    .stat-card::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--card-accent, var(--brand)); }
+    .stat-icon { width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0; background: var(--icon-bg, var(--brand-light)); color: var(--icon-color, var(--brand)); }
+    .stat-value { font-family: var(--mono); font-size: 1.75rem; font-weight: 700; color: var(--text); line-height: 1; }
+    .stat-label { font-size: 11.5px; color: var(--text-3); margin-top: 2px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .mini-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; box-shadow: var(--shadow); }
+    .mini-card h6 { font-size: 12px; font-weight: 700; color: var(--text-2); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    /* ══ TABLE ══ */
+    .tbl-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); overflow: hidden; }
+    .tbl-head { padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; background: var(--surface); }
+    .tbl-head h5 { font-size: 13px; font-weight: 700; color: var(--text); margin: 0; display: flex; align-items: center; gap: 8px; }
+    .data-tbl { width: 100%; border-collapse: collapse; }
+    .data-tbl thead th { background: var(--bg); color: var(--text-3); font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; padding: 10px 1rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    .data-tbl tbody tr { border-bottom: 1px solid var(--border); transition: background 0.12s; }
+    .data-tbl tbody tr:last-child { border-bottom: none; }
+    .data-tbl tbody tr:hover { background: var(--bg); }
+    .data-tbl tbody td { padding: 11px 1rem; font-size: 13px; color: var(--text-2); vertical-align: middle; }
+    .data-tbl tbody td strong { color: var(--text); }
+
+    /* ── PILLS ── */
+    .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 6px; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+    .pill-confirmed, .pill-approved { background: var(--success-bg); color: var(--success); border: 1px solid #a7f3d0; }
+    .pill-pending { background: var(--warning-bg); color: var(--warning); border: 1px solid #fde68a; }
+    .pill-rejected { background: var(--danger-bg); color: var(--danger); border: 1px solid #fca5a5; }
+    .pill-in { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+    .pill-out { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
+    .pill-visitor-in { background: #f0fdf4; color: #166534; border: 1px solid #86efac; }
+    .pill-visitor-out { background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; }
+
+    /* ── BUTTONS ── */
+    .btn-xs { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; border: 1px solid transparent; transition: all 0.15s; font-family: var(--body); text-decoration: none; -webkit-tap-highlight-color: transparent; min-height: 32px; }
+    .btn-xs-brand { background: var(--brand-light); color: var(--brand); border-color: #c3d9f0; }
+    .btn-xs-brand:hover, .btn-xs-brand:active { background: var(--brand); color: #fff; }
+    .btn-xs-success { background: var(--success-bg); color: var(--success); border-color: #a7f3d0; }
+    .btn-xs-success:hover, .btn-xs-success:active { background: var(--success); color: #fff; }
+    .btn-xs-danger { background: var(--danger-bg); color: var(--danger); border-color: #fca5a5; }
+    .btn-xs-danger:hover, .btn-xs-danger:active { background: var(--danger); color: #fff; }
+    .btn-xs-warn { background: var(--warning-bg); color: var(--warning); border-color: #fde68a; }
+    .btn-xs-warn:hover, .btn-xs-warn:active { background: var(--warning); color: #fff; }
+    .btn-xs-info { background: var(--info-bg); color: var(--info); border-color: #a5f3fc; }
+    .btn-xs-info:hover, .btn-xs-info:active { background: var(--info); color: #fff; }
+    .btn-solid { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: var(--radius); font-size: 13px; font-weight: 700; cursor: pointer; border: none; font-family: var(--body); transition: all 0.15s; -webkit-tap-highlight-color: transparent; min-height: 40px; }
+    .btn-solid-brand { background: var(--brand); color: #fff; }
+    .btn-solid-brand:hover, .btn-solid-brand:active { background: var(--brand-mid); }
+    .btn-solid-success { background: var(--success); color: #fff; }
+    .btn-solid-success:hover, .btn-solid-success:active { background: #047857; }
+    .btn-solid-danger { background: var(--danger); color: #fff; }
+    .btn-solid-danger:hover, .btn-solid-danger:active { background: #b91c1c; }
+    .btn-solid-warn { background: var(--warning); color: #fff; }
+    .btn-solid-warn:hover, .btn-solid-warn:active { background: #b45309; }
+    .btn-outline { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; font-family: var(--body); background: transparent; border: 1.5px solid var(--border); color: var(--text-2); transition: all 0.15s; -webkit-tap-highlight-color: transparent; min-height: 40px; }
+    .btn-outline:hover, .btn-outline:active { border-color: var(--brand); color: var(--brand); background: var(--brand-light); }
+
+    /* ── FORM ── */
+    .form-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; box-shadow: var(--shadow); margin-bottom: 1.25rem; }
+    .form-card-title { font-size: 12px; font-weight: 800; color: var(--brand); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 1rem; padding-bottom: 10px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 7px; }
+
+    /* ── CAMERA ── */
+    .camera-box { border: 2px dashed var(--border); border-radius: var(--radius); background: var(--bg); text-align: center; overflow: hidden; transition: border-color 0.15s; position: relative; min-height: 160px; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+    .camera-box:hover { border-color: var(--brand); }
+    #formVideoPreview { width: 100%; max-height: 220px; object-fit: cover; border-radius: 6px; display: none; }
+    .cam-placeholder { padding: 1.5rem 1rem; color: var(--text-3); font-size: 12.5px; }
+    .cam-placeholder i { font-size: 1.75rem; margin-bottom: 6px; display: block; }
+    #imgPreviewContainer { display: none; position: relative; width: 100%; }
+    .preview-img { width: 100%; max-height: 200px; object-fit: contain; border-radius: 8px; display: block; }
+    .remove-photo-btn { position: absolute; top: 6px; right: 6px; background: var(--danger); color: #fff; border: none; border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; line-height: 1; }
+    .cam-warning { background: var(--warning-bg); border: 1px solid #fde68a; border-radius: var(--radius); padding: 10px 14px; font-size: 12px; color: var(--warning); display: none; margin-top: 8px; }
+
+    /* ── VISITOR CAMERA ── */
+    .vcam-box { border: 2px dashed var(--border); border-radius: var(--radius); background: var(--bg); overflow: hidden; transition: border-color 0.15s; position: relative; min-height: 180px; display: flex; align-items: center; justify-content: center; width: 100%; }
+    .vcam-box video { width: 100%; max-height: 220px; object-fit: cover; display: none; border-radius: 6px; }
+    .vcam-placeholder { padding: 1.5rem 1rem; color: var(--text-3); font-size: 12.5px; text-align: center; }
+    .vcam-placeholder i { font-size: 2rem; margin-bottom: 6px; display: block; }
+
+    /* ── TOAST ── */
+    .toast-stack { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 9999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 11px 16px; display: flex; align-items: center; gap: 10px; min-width: 260px; max-width: 320px; box-shadow: var(--shadow-md); font-size: 13px; animation: toastIn 0.3s ease; pointer-events: all; }
+    @keyframes toastIn { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: translateX(0); } }
+    .toast-item.success { border-left: 3px solid var(--success); }
+    .toast-item.error { border-left: 3px solid var(--danger); }
+    .toast-item.info { border-left: 3px solid var(--brand); }
+    .toast-item.warn { border-left: 3px solid var(--warning); }
+
+    /* ── MODAL ── */
+    .modal-content { border: none; border-radius: var(--radius-lg); box-shadow: 0 20px 50px rgba(0,0,0,0.15); }
+    .modal-header { border-bottom: 1px solid var(--border); padding: 1.1rem 1.5rem; background: var(--bg); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+    .modal-title { font-family: var(--mono); font-size: 0.9rem; font-weight: 700; color: var(--text); }
+    .modal-body { padding: 0; -webkit-overflow-scrolling: touch; }
+    .modal-footer { border-top: 1px solid var(--border); padding: 1rem 1.5rem; background: var(--bg); }
+    /* FIX: iOS scroll lock */
+    .modal.show { -webkit-overflow-scrolling: touch; }
+
+    /* ── PASS DETAIL ── */
+    .pass-header { background: var(--brand); color: #fff; padding: 1.5rem; }
+    .pass-header h4 { font-weight: 800; font-size: 1.1rem; margin: 0 0 4px; }
+    .pass-header small { opacity: 0.7; font-size: 11px; letter-spacing: 0.06em; }
+    .pass-barcode { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.25em; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.25); border-radius: 6px; padding: 4px 10px; display: inline-block; margin-top: 8px; }
+    .detail-table { width: 100%; }
+    .detail-table tr td:first-child { color: var(--text-3); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 6px 0; width: 130px; vertical-align: top; }
+    .detail-table tr td:last-child { color: var(--text); font-size: 13px; font-weight: 600; padding: 6px 0 6px 10px; word-break: break-word; }
+
+    /* ── VISITOR PASS HEADER ── */
+    .vpass-header { background: linear-gradient(135deg, #065f46 0%, #059669 100%); color: #fff; padding: 1.5rem; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+    .vpass-header h4 { font-weight: 800; font-size: 1.1rem; margin: 0 0 4px; }
+    .vpass-header small { opacity: 0.75; font-size: 11px; letter-spacing: 0.06em; }
+    .vpass-barcode { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.25em; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3); border-radius: 6px; padding: 4px 10px; display: inline-block; margin-top: 8px; }
+    .duration-badge { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 8px 14px; text-align: center; font-family: var(--mono); font-size: 1.1rem; font-weight: 700; display: inline-block; margin-top: 8px; }
+
+    /* ── FILTER BAR ── */
+    .filter-bar { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.85rem 1rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 1rem; box-shadow: var(--shadow); }
+    .filter-bar input, .filter-bar select { flex: 1 1 130px; min-width: 0; border: 1.5px solid var(--border); border-radius: 7px; padding: 7px 12px; font-size: 13px; color: var(--text); background: var(--bg); font-family: var(--body); outline: none; transition: border-color 0.15s; }
+    .filter-bar input:focus, .filter-bar select:focus { border-color: var(--brand); }
+
+    /* ── CHART ── */
+    .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; box-shadow: var(--shadow); }
+    .chart-card h6 { font-size: 12px; font-weight: 800; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0; display: flex; align-items: center; gap: 7px; }
+    .chart-container-shell { position: relative; height: 200px; width: 100%; margin-top: 1rem; }
+
+    /* ── SCANNER ── */
+    .scanner-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 2rem 1rem; text-align: center; max-width: 520px; margin: 0 auto; box-shadow: var(--shadow-md); }
+
+    /* ── LOADER ── */
+    #globalLoader { position: fixed; inset: 0; z-index: 9000; background: rgba(255,255,255,0.75); display: none; align-items: center; justify-content: center; backdrop-filter: blur(2px); }
+    #globalLoader.visible { display: flex; }
+    .loader-ring { width: 48px; height: 48px; border: 4px solid var(--border); border-top-color: var(--brand); border-radius: 50%; animation: spin 0.75s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── SIDEBAR OVERLAY ── */
+    #sidebarOverlay { display: none; position: fixed; inset: 0; z-index: 199; background: rgba(0,0,0,0.45); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+    #sidebarOverlay.open { opacity: 1; pointer-events: all; }
+
+    /* ── VISITOR PHOTO CIRCLE ── */
+    .visitor-photo-circle { width: 90px; height: 90px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,0.4); }
+    .visitor-photo-placeholder { width: 90px; height: 90px; border-radius: 50%; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 2rem; opacity: 0.7; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 991px) {
+      #sidebar { transform: translateX(-100%); }
+      #sidebar.visible { transform: translateX(0); box-shadow: 4px 0 24px rgba(0,0,0,0.18); }
+      .sidebar-close-btn { display: block; }
+      #sidebarOverlay { display: block; }
+      #topbar { left: 0 !important; }
+      #mainContent { margin-left: 0 !important; }
+      .topbar-toggle { display: block; }
+      .clock-chip { display: none; }
+    }
+    @media (max-width: 576px) {
+      .page-hdr { flex-direction: column; align-items: flex-start; }
+      .tbl-head { flex-direction: column; align-items: flex-start; }
+      .filter-bar { flex-direction: column; }
+      .filter-bar input, .filter-bar select { width: 100%; min-width: 0; flex: none; }
+      .toast-stack { left: 8px; right: 8px; bottom: 8px; }
+      .toast-item { min-width: unset; max-width: 100%; }
+      #mainContent { padding: 0.85rem; }
+      .form-card { padding: 1rem; }
+      .stat-value { font-size: 1.4rem; }
+      .chart-container-shell { height: 160px; }
+      .modal-dialog { margin: 0.5rem; }
+    }
+    @media print {
+      #sidebar, #topbar, .page-hdr .btn-solid, .filter-bar, .btn-xs, .btn-outline { display: none !important; }
+      #mainContent { margin: 0 !important; padding: 0 !important; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="globalLoader"><div class="loader-ring"></div></div>
+<div class="toast-stack" id="toastStack"></div>
+<div id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<!-- ══ AUTH ══ -->
+<div id="authContainer">
+  <div class="auth-card">
+    <div class="text-center mb-4">
+      <div class="auth-logo-ring"><i class="fas fa-shield-alt"></i></div>
+      <h3 class="mb-1">OneStop Portal</h3>
+      <p class="mb-0">Gate Control & Management System</p>
+    </div>
+    <div class="auth-error" id="authError"><i class="fas fa-exclamation-triangle"></i><span id="authErrorMsg"></span></div>
+    <div class="mb-3">
+      <label class="form-label">Username</label>
+      <input type="text" id="loginUsername" class="form-control" placeholder="Enter username" autocomplete="username">
+    </div>
+    <div class="mb-4">
+      <label class="form-label">Password</label>
+      <input type="password" id="loginPassword" class="form-control" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button class="btn-brand w-100" id="loginBtn" onclick="doLogin()">
+      <i class="fas fa-sign-in-alt me-2"></i>ACCESS SYSTEM
+    </button>
+    <p class="text-center mt-3 mb-0" style="font-size:11px;color:var(--text-3)">Transmech LLC — Secure Gate Management Portal</p>
+  </div>
+</div>
+
+<!-- ══ APP ══ -->
+<div id="appContainer">
+  <aside id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">
+        <div class="logo-icon"><i class="fas fa-cubes"></i></div>
+        <div>
+          <div class="logo-text">TM</div>
+          <div class="logo-sub">GatePass Suite</div>
+        </div>
+      </div>
+      <button class="sidebar-close-btn" onclick="closeSidebar()"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="user-strip">
+      <div class="user-avatar" id="sidebarAvatar">A</div>
+      <div>
+        <div class="user-name" id="sidebarName">Admin</div>
+        <div class="user-role" id="sidebarRole">Admin</div>
+      </div>
+    </div>
+    <nav class="nav-section" id="navSection"></nav>
+    <div class="sidebar-footer">
+      <button class="logout-btn" onclick="doLogout()"><i class="fas fa-power-off"></i> Terminate Session</button>
+    </div>
+  </aside>
+
+  <header id="topbar">
+    <button class="topbar-toggle" onclick="openSidebar()"><i class="fas fa-bars"></i></button>
+    <div class="topbar-brand"><i class="fas fa-warehouse"></i><span>Transmech LLC — Main Industrial Branch, Dubai</span></div>
+    <div class="topbar-right"><div class="clock-chip" id="liveClock">00:00:00</div></div>
+  </header>
+
+  <main id="mainContent">
+
+    <!-- DASHBOARD -->
+    <div class="app-pane" id="pane-dashboard">
+      <div class="page-hdr">
+        <div>
+          <div class="page-title"><i class="fas fa-chart-pie"></i>Operational Overview</div>
+          <div class="page-sub">Live gate activity metrics and analytics</div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          <button class="btn-solid btn-solid-brand" onclick="navToPane('pane-create')"><i class="fas fa-plus"></i> New Pass</button>
+          <button class="btn-outline" onclick="syncData()"><i class="fas fa-sync-alt"></i> Refresh</button>
+        </div>
+      </div>
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="stat-card" style="--card-accent:#059669;--icon-bg:#d1fae5;--icon-color:#059669">
+            <div class="stat-icon"><i class="fas fa-arrow-down"></i></div>
+            <div><div class="stat-value" id="m-inTotal">0</div><div class="stat-label">IN Total</div></div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="stat-card" style="--card-accent:#10b981;--icon-bg:#a7f3d0;--icon-color:#059669">
+            <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
+            <div><div class="stat-value" id="m-inConfirmed">0</div><div class="stat-label">IN Confirmed</div></div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="stat-card" style="--card-accent:#d97706;--icon-bg:#fef3c7;--icon-color:#d97706">
+            <div class="stat-icon"><i class="fas fa-hourglass-half"></i></div>
+            <div><div class="stat-value" id="m-inPending">0</div><div class="stat-label">IN Pending</div></div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="stat-card" style="--card-accent:#0f4c81;--icon-bg:#dbeafe;--icon-color:#1d4ed8">
+            <div class="stat-icon"><i class="fas fa-arrow-up"></i></div>
+            <div><div class="stat-value" id="m-outTotal">0</div><div class="stat-label">OUT Total</div></div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="stat-card" style="--card-accent:#3b82f6;--icon-bg:#dbeafe;--icon-color:#2563eb">
+            <div class="stat-icon"><i class="fas fa-check-double"></i></div>
+            <div><div class="stat-value" id="m-outConfirmed">0</div><div class="stat-label">OUT Confirmed</div></div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="stat-card" style="--card-accent:#8b5cf6;--icon-bg:#ede9fe;--icon-color:#7c3aed">
+            <div class="stat-icon"><i class="fas fa-users"></i></div>
+            <div><div class="stat-value" id="m-visitorsActive">0</div><div class="stat-label">Visitors IN</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+          <div class="mini-card">
+            <h6><i class="fas fa-boxes me-1" style="color:var(--brand)"></i>Material IN</h6>
+            <div class="d-flex justify-content-between"><span>RTB: <strong id="m-rtbMatIn">0</strong></span><span>NRTB: <strong id="m-nrtbMatIn">0</strong></span></div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="mini-card">
+            <h6><i class="fas fa-truck me-1" style="color:var(--success)"></i>Material OUT</h6>
+            <div class="d-flex justify-content-between"><span>RTB: <strong id="m-rtbMatOut">0</strong></span><span>NRTB: <strong id="m-nrtbMatOut">0</strong></span></div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="mini-card">
+            <h6><i class="fas fa-tools me-1" style="color:var(--danger)"></i>Equipment</h6>
+            <div class="d-flex justify-content-between"><span>RTB: <strong id="m-rtbEquipOut">0</strong></span><span>NRTB: <strong id="m-nrtbEquipOut">0</strong></span></div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="mini-card">
+            <h6><i class="fas fa-route me-1" style="color:var(--info)"></i>Logistics</h6>
+            <div class="d-flex justify-content-between"><span>Visitors: <strong id="m-visitorsIn">0</strong></span><span>Fleets: <strong id="m-vehiclesIn">0</strong></span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-12">
+          <div class="d-flex justify-content-between align-items-center bg-white border px-3 py-2 rounded shadow-sm flex-wrap gap-2">
+            <span class="small fw-bold text-uppercase text-secondary"><i class="fas fa-chart-line me-1 text-primary"></i>Analytics Engine</span>
+            <div class="d-flex align-items-center gap-2">
+              <label class="form-label m-0 text-muted" style="font-size:11px">Mode:</label>
+              <select id="chartTypeSelector" class="form-select py-1 px-2" style="width:120px;font-size:12px;height:unset" onchange="toggleChartRenderingMode()">
+                <option value="bar">Bar Chart</option>
+                <option value="line">Line Graph</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="col-12 col-lg-6">
+          <div class="chart-card">
+            <h6><i class="fas fa-arrow-circle-down" style="color:var(--success)"></i>Inbound Flow (Last 7 Days)</h6>
+            <div class="chart-container-shell"><canvas id="chartInbound"></canvas></div>
+          </div>
+        </div>
+        <div class="col-12 col-lg-6">
+          <div class="chart-card">
+            <h6><i class="fas fa-arrow-circle-up" style="color:var(--brand)"></i>Outbound Flow (Last 7 Days)</h6>
+            <div class="chart-container-shell"><canvas id="chartOutbound"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REGISTRY -->
+    <div class="app-pane" id="pane-registry">
+      <div class="page-hdr">
+        <div>
+          <div class="page-title" id="registryTitle"><i class="fas fa-table"></i>Gate Pass Registry</div>
+          <div class="page-sub">All gate pass records</div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          <button class="btn-xs btn-xs-danger" id="bulkDeleteBtn" style="display:none" onclick="doBulkDelete()"><i class="fas fa-trash-alt"></i> Delete Selected</button>
+          <button class="btn-solid btn-solid-brand" onclick="navToPane('pane-create')"><i class="fas fa-plus"></i> New Pass</button>
+        </div>
+      </div>
+      <div class="filter-bar">
+        <input type="text" id="registrySearch" placeholder="Search name, pass no, vehicle..." oninput="renderRegistry()">
+        <select id="registryStatusFilter" onchange="renderRegistry()">
+          <option value="">All Status</option>
+          <option value="CONFIRMED">Confirmed</option>
+          <option value="PENDING">Pending</option>
+          <option value="REJECTED">Rejected</option>
+        </select>
+        <div class="text-muted small ms-md-auto fw-bold" id="registryCountLabel" style="font-family:var(--mono);font-size:11px">0 records</div>
+      </div>
+      <div class="tbl-wrap">
+        <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+          <table class="data-tbl">
+            <thead>
+              <tr>
+                <th style="width:40px" id="thBulkCheck"><input type="checkbox" id="masterChk" onchange="toggleAllCheckboxes(this)"></th>
+                <th>Pass No</th><th>Date / Time</th><th>Type</th>
+                <th>Name</th><th>Vehicle</th><th>Status</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody id="registryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VISITOR GATE PASS PANE -->
+    <div class="app-pane" id="pane-visitor">
+      <div class="page-hdr">
+        <div>
+          <div class="page-title"><i class="fas fa-id-card" style="color:#059669"></i>Visitor Gate Pass</div>
+          <div class="page-sub">Register visitor entry, manage exits, and track visit history</div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          <button class="btn-outline" onclick="syncVisitorData()"><i class="fas fa-sync-alt"></i> Refresh</button>
+          <button class="btn-solid btn-solid-success" onclick="openVisitorEntryModal()"><i class="fas fa-user-plus"></i> New Visitor</button>
+          <button class="btn-solid btn-solid-warn" onclick="openVisitorExitModal()"><i class="fas fa-sign-out-alt"></i> Visitor Exit</button>
+        </div>
+      </div>
+      <div class="filter-bar">
+        <input type="text" id="visitorSearch" placeholder="Search Pass No, Name, ID, Company..." oninput="renderVisitorRegistry()">
+        <select id="visitorStatusFilter" onchange="renderVisitorRegistry()">
+          <option value="">All Status</option>
+          <option value="IN">Currently IN</option>
+          <option value="OUT">Exited (OUT)</option>
+        </select>
+        <div class="text-muted small ms-md-auto fw-bold" id="visitorCountLabel" style="font-family:var(--mono);font-size:11px">0 records</div>
+      </div>
+      <div class="tbl-wrap">
+        <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+          <table class="data-tbl">
+            <thead>
+              <tr>
+                <th>Pass No</th>
+                <th>Visitor Name</th>
+                <th>ID / Passport</th>
+                <th>Company</th>
+                <th>Phone</th>
+                <th>In Time</th>
+                <th>Out Time</th>
+                <th>Duration</th>
+                <th>Status</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody id="visitorRegistryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- CREATE PASS -->
+    <div class="app-pane" id="pane-create">
+      <div class="page-hdr">
+        <div>
+          <div class="page-title"><i class="fas fa-pen-fancy"></i>Issue Secure Gate Pass</div>
+          <div class="page-sub">Generate incoming or outgoing credentials</div>
+        </div>
+        <button class="btn-outline" onclick="navToPane('pane-dashboard')"><i class="fas fa-arrow-left"></i> Back</button>
+      </div>
+      <form id="passForm" onsubmit="submitPass(event)">
+        <div class="row g-3">
+          <div class="col-lg-8">
+            <div class="form-card">
+              <div class="form-card-title"><i class="fas fa-sliders-h"></i>Core Parameters</div>
+              <div class="row g-3">
+                <div class="col-md-4">
+                  <label class="form-label">Pass Direction *</label>
+                  <select id="p-direction" class="form-select" required>
+                    <option value="IN">INBOUND (Entering)</option>
+                    <option value="OUT">OUTBOUND (Leaving)</option>
+                  </select>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">Gate Number *</label>
+                  <select id="p-gateNo" class="form-select" required>
+                    <option value="Gate 1">Gate 1 — Main Entrance</option>
+                    <option value="Gate 2">Gate 2 — Cargo Warehouse</option>
+                    <option value="Gate 3">Gate 3 — Logistics Yard</option>
+                  </select>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">Pass Category *</label>
+                  <select id="p-passType" class="form-select" required onchange="handlePassTypeFields()">
+                    <option value="Visitor">Visitor Entry</option>
+                    <option value="Material Returnable">Material — Returnable (RTB)</option>
+                    <option value="Material Non-Returnable">Material — Non-Returnable (NRTB)</option>
+                    <option value="Equipment Returnable">Equipment — Returnable (RTB)</option>
+                    <option value="Equipment Non-Returnable">Equipment — Non-Returnable (NRTB)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="form-card">
+              <div class="form-card-title"><i class="fas fa-user"></i>Person Details</div>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label">Full Name *</label>
+                  <input type="text" id="p-visitorName" class="form-control" required placeholder="Visitor / Driver / Contractor">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Contact Number</label>
+                  <input type="tel" id="p-contactNo" class="form-control" placeholder="+971 5x xxx xxxx">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">Vehicle Plate No</label>
+                  <input type="text" id="p-vehicleNo" class="form-control" placeholder="Plate number">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">Identity Document No</label>
+                  <input type="text" id="p-identityNo" class="form-control" placeholder="Emirates ID / Passport">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">Company</label>
+                  <input type="text" id="p-company" class="form-control" placeholder="Company name">
+                </div>
+              </div>
+            </div>
+            <div class="form-card">
+              <div class="form-card-title"><i class="fas fa-truck-moving"></i>Material / Logistics</div>
+              <div class="row g-3">
+                <div class="col-md-3">
+                  <label class="form-label">Inter-Company Transfer?</label>
+                  <select id="p-companyTransfer" class="form-select">
+                    <option value="No">No</option>
+                    <option value="Yes">Yes</option>
+                  </select>
+                </div>
+                <div class="col-md-5">
+                  <label class="form-label">Store Incharge</label>
+                  <input type="text" id="p-storeIncharge" class="form-control" placeholder="Authorizing officer">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">PO / Invoice No</label>
+                  <input type="text" id="p-invoiceDocNo" class="form-control" placeholder="Invoice / PO reference">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">Gross Weight (KG)</label>
+                  <input type="number" step="0.01" id="p-grossWeight" class="form-control" value="0.00" oninput="calcNetWeight()">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">Tare Weight (KG)</label>
+                  <input type="number" step="0.01" id="p-tareWeight" class="form-control" value="0.00" oninput="calcNetWeight()">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">Net Weight (KG)</label>
+                  <input type="number" step="0.01" id="p-netWeight" class="form-control" readonly value="0.00" style="background:var(--bg2);font-weight:700">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Transporter / Fleet Company</label>
+                  <input type="text" id="p-transporterName" class="form-control" placeholder="Carrier company">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Consignee / Destination</label>
+                  <input type="text" id="p-consigneeAddress" class="form-control" placeholder="Delivery location">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-4">
+            <div class="form-card" style="height:100%;display:flex;flex-direction:column">
+              <div class="form-card-title"><i class="fas fa-camera"></i>Identity / Document Capture</div>
+              <div class="camera-box mb-3" id="cameraBox">
+                <video id="formVideoPreview" autoplay playsinline muted style="display:none;width:100%;max-height:220px;object-fit:cover;border-radius:6px"></video>
+                <div id="imgPreviewContainer" style="display:none;position:relative;width:100%">
+                  <img id="formImagePreview" src="" class="preview-img" alt="Captured">
+                  <button type="button" class="remove-photo-btn" onclick="removeCapturedPhoto()" title="Remove">&times;</button>
+                </div>
+                <div class="cam-placeholder" id="camPlaceholder">
+                  <i class="fas fa-camera-retro"></i>
+                  <div>No camera active</div>
+                  <div style="font-size:11px;margin-top:4px">Open Cam or upload a file</div>
+                </div>
+              </div>
+              <div class="cam-warning" id="camWarning">
+                <i class="fas fa-exclamation-triangle me-1"></i>
+                <span id="camWarningMsg">Camera permission denied.</span>
+              </div>
+              <div class="d-flex gap-2 justify-content-center mb-3 flex-wrap">
+                <button type="button" class="btn-xs btn-xs-brand" id="btnStartCam" onclick="startCamera()">
+                  <i class="fas fa-video"></i> Open Cam
+                </button>
+                <button type="button" class="btn-xs btn-xs-success" id="btnCapture" onclick="capturePhoto()" disabled>
+                  <i class="fas fa-camera"></i> Snapshot
+                </button>
+                <button type="button" class="btn-xs btn-xs-danger" id="btnStopCam" onclick="stopCamera()" style="display:none">
+                  <i class="fas fa-video-slash"></i> Stop
+                </button>
+              </div>
+              <div class="mb-3">
+                <label class="form-label" style="font-size:11px">Or Upload Image File</label>
+                <!-- FIX: corrected onchange handler - now uses handleMainFormFileUpload -->
+                <input type="file" id="p-file" class="form-control" accept="image/*" onchange="handleMainFormFileUpload(this)">
+              </div>
+              <div class="mb-3 flex-grow-1">
+                <label class="form-label">Description of Items / Particulars *</label>
+                <textarea id="p-items" class="form-control" rows="4" required placeholder="Item names, serials, quantities..."></textarea>
+              </div>
+              <button type="submit" class="btn-solid btn-solid-brand w-100 py-3 mt-auto" id="submitPassBtn" style="font-size:14px">
+                <i class="fas fa-cloud-upload-alt"></i> SUBMIT GATE PASS
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- REPORTS -->
+    <div class="app-pane" id="pane-reports">
+      <div class="page-hdr">
+        <div>
+          <div class="page-title" id="reportPaneTitle"><i class="fas fa-file-invoice"></i>Reports</div>
+          <div class="page-sub">Filter and export gate pass records</div>
+        </div>
+        <button class="btn-outline" onclick="exportReportExcel()"><i class="fas fa-file-excel"></i> Export Excel</button>
+      </div>
+      <div class="form-card mb-3">
+        <div class="row g-3">
+          <div class="col-6 col-md-3">
+            <label class="form-label">From Date</label>
+            <input type="date" id="rep-from" class="form-control">
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label">To Date</label>
+            <input type="date" id="rep-to" class="form-control">
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label">Direction</label>
+            <select id="rep-direction" class="form-select">
+              <option value="ALL">All</option>
+              <option value="IN">Inbound</option>
+              <option value="OUT">Outbound</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label">Status</label>
+            <select id="rep-status" class="form-select">
+              <option value="ALL">All Status</option>
+              <option value="CONFIRMED">Confirmed</option>
+              <option value="PENDING">Pending</option>
+              <option value="REJECTED">Rejected</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-2 d-flex align-items-end">
+            <button class="btn-solid btn-solid-brand w-100" onclick="runReport()"><i class="fas fa-sync-alt"></i> Generate</button>
+          </div>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <div class="tbl-head">
+          <h5><i class="fas fa-table" style="color:var(--brand)"></i>Report Results</h5>
+          <span id="reportCount" class="text-muted" style="font-size:12px;font-family:var(--mono)"></span>
+        </div>
+        <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+          <table class="data-tbl">
+            <thead>
+              <tr>
+                <th>#</th><th>Date / Time</th><th>Pass No</th><th>Direction</th>
+                <th>Type</th><th>Name</th><th>Company</th><th>Vehicle</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="reportBody">
+              <tr><td colspan="9" class="text-center py-4 text-muted">Apply filters above and click Generate</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCANNER -->
+    <div class="app-pane" id="pane-scanner">
+      <div class="page-hdr">
+        <div>
+          <div class="page-title"><i class="fas fa-qrcode"></i>Pass Scanner</div>
+          <div class="page-sub">Verify a gate pass by code</div>
+        </div>
+      </div>
+      <div class="scanner-card">
+        <i class="fas fa-expand text-info mb-3" style="font-size:2.5rem"></i>
+        <h5 class="fw-bold mb-1">Gate Pass Verification</h5>
+        <p class="text-muted small mb-4">Enter the Gate Pass reference number to verify</p>
+        <div class="d-flex gap-2 mx-auto mb-4" style="max-width:420px">
+          <input type="text" id="scannerInput" class="form-control text-center" style="font-family:var(--mono);font-size:15px;letter-spacing:0.08em" placeholder="TM-IN-XXXXX or VP-XXXXX" onkeydown="if(event.key==='Enter') doScan()">
+          <button class="btn-solid btn-solid-brand" onclick="doScan()"><i class="fas fa-search"></i></button>
+        </div>
+        <div id="scanResult"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ══ PASS DETAIL MODAL ══ -->
+<div class="modal fade" id="passModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div id="passModalBody" style="overflow:hidden;border-radius:var(--radius-lg) var(--radius-lg) 0 0"></div>
+      <div class="modal-footer d-flex justify-content-between align-items-center">
+        <div id="modalActionButtons" class="d-flex gap-2 flex-wrap"></div>
+        <button type="button" class="btn-outline" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ VISITOR ENTRY MODAL ══ -->
+<div class="modal fade" id="visitorEntryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fas fa-user-plus me-2" style="color:#059669"></i>New Visitor Entry Registration</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" style="padding:1.25rem">
+        <div class="row g-3">
+          <div class="col-lg-7">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">Visitor Full Name *</label>
+                <input type="text" id="v-name" class="form-control" placeholder="Enter full name">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Emirates ID / Passport No *</label>
+                <input type="text" id="v-idno" class="form-control" placeholder="784-XXXX-XXXXXXX-X or Passport">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Company / Organization *</label>
+                <input type="text" id="v-company" class="form-control" placeholder="Company or organization name">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Mobile Number *</label>
+                <input type="tel" id="v-mobile" class="form-control" placeholder="+971 5X XXX XXXX">
+              </div>
+              <div class="col-12">
+                <label class="form-label">Address</label>
+                <input type="text" id="v-address" class="form-control" placeholder="Visitor's home / company address">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Purpose of Visit *</label>
+                <select id="v-purpose" class="form-select">
+                  <option value="">— Select Purpose —</option>
+                  <option value="Business Meeting">Business Meeting</option>
+                  <option value="Delivery / Collection">Delivery / Collection</option>
+                  <option value="Maintenance / Repair">Maintenance / Repair</option>
+                  <option value="Audit / Inspection">Audit / Inspection</option>
+                  <option value="Interview">Interview</option>
+                  <option value="Training">Training</option>
+                  <option value="Personal">Personal</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Person to Meet *</label>
+                <input type="text" id="v-meeting" class="form-control" placeholder="Employee name / department">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Gate Number</label>
+                <select id="v-gate" class="form-select">
+                  <option value="Gate 1">Gate 1 — Main Entrance</option>
+                  <option value="Gate 2">Gate 2 — Cargo Warehouse</option>
+                  <option value="Gate 3">Gate 3 — Logistics Yard</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">In Time</label>
+                <input type="text" id="v-intime" class="form-control" readonly style="background:var(--bg2);font-family:var(--mono);font-weight:700;color:var(--brand)">
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <label class="form-label">Visitor Photo</label>
+            <div class="vcam-box mb-2" id="vcamBox">
+              <video id="vcamVideo" autoplay playsinline muted style="display:none;width:100%;max-height:220px;object-fit:cover;border-radius:8px"></video>
+              <div id="vcamPreviewWrap" style="display:none;position:relative;width:100%">
+                <img id="vcamPreviewImg" src="" style="width:100%;max-height:220px;object-fit:contain;border-radius:8px;display:block" alt="Visitor Photo">
+                <button type="button" onclick="clearVisitorPhoto()" style="position:absolute;top:6px;right:6px;background:var(--danger);color:#fff;border:none;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px">&times;</button>
+              </div>
+              <div class="vcam-placeholder" id="vcamPlaceholder">
+                <i class="fas fa-camera-retro"></i>
+                <div style="font-size:12px">No photo captured</div>
+              </div>
+            </div>
+            <div class="d-flex gap-2 justify-content-center mb-3 flex-wrap">
+              <button type="button" class="btn-xs btn-xs-brand" id="vBtnStart" onclick="startVisitorCamera()"><i class="fas fa-video"></i> Open Cam</button>
+              <button type="button" class="btn-xs btn-xs-success" id="vBtnSnap" onclick="snapVisitorPhoto()" disabled><i class="fas fa-camera"></i> Capture</button>
+              <button type="button" class="btn-xs btn-xs-danger" id="vBtnStop" onclick="stopVisitorCamera()" style="display:none"><i class="fas fa-video-slash"></i> Stop</button>
+            </div>
+            <label class="form-label" style="font-size:11px">Or Upload Photo</label>
+            <input type="file" id="v-photo-file" class="form-control" accept="image/*" onchange="handleVisitorPhotoUpload(this)">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-outline" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn-solid btn-solid-success" onclick="submitVisitorEntry()">
+          <i class="fas fa-cloud-upload-alt"></i> Register & Issue Gate Pass
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ VISITOR EXIT MODAL ══ -->
+<div class="modal fade" id="visitorExitModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fas fa-sign-out-alt me-2" style="color:var(--warning)"></i>Visitor Exit — Gate Pass Lookup</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" style="padding:1.25rem">
+        <div id="exitStep1">
+          <p class="text-muted small mb-3">Enter the Gate Pass Number to retrieve visitor information and record exit.</p>
+          <div class="d-flex gap-2 mb-4">
+            <input type="text" id="exit-passno-input" class="form-control" style="font-family:var(--mono);font-size:15px;letter-spacing:0.05em" placeholder="VP-XXXXX" onkeydown="if(event.key==='Enter') lookupVisitorForExit()">
+            <button class="btn-solid btn-solid-brand" onclick="lookupVisitorForExit()"><i class="fas fa-search"></i></button>
+          </div>
+          <div id="exitLookupResult"></div>
+        </div>
+        <div id="exitStep2" style="display:none"></div>
+      </div>
+      <div class="modal-footer" id="exitModalFooter">
+        <button type="button" class="btn-outline" data-bs-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ VISITOR DETAIL MODAL ══ -->
+<div class="modal fade" id="visitorDetailModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div id="visitorDetailBody" style="overflow:hidden;border-radius:var(--radius-lg) var(--radius-lg) 0 0"></div>
+      <div class="modal-footer d-flex justify-content-between align-items-center">
+        <div id="visitorDetailActions" class="d-flex gap-2 flex-wrap"></div>
+        <button type="button" class="btn-outline" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden canvases -->
+<canvas id="captureCanvas" style="display:none"></canvas>
+<canvas id="vcaptureCanvas" style="display:none"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ════════════════════════════════════════════════════════════════
+// GLOBALS
+// ════════════════════════════════════════════════════════════════
+var SESSION = null;
+var REGISTRY = [];
+var VISITOR_REGISTRY = [];
+var DIRECTION_FILTER = 'IN';
+var camStream = null;
+var capturedImage = null;
+var vcamStream = null;
+var vcapturedImage = null;
+var passModalInstance = null;
+var visitorEntryModalInstance = null;
+var visitorExitModalInstance = null;
+var visitorDetailModalInstance = null;
+var chartIn = null;
+var chartOut = null;
+var currentChartType = 'bar';
+var globalChartCachedData = null;
+var exitCurrentPassNo = null;
+var visitorEntryTimeInterval = null; // FIX: track interval for cleanup
+var exitClockInterval = null;        // FIX: track interval for cleanup
+
+// ════════════════════════════════════════════════════════════════
+// DOM READY
+// ════════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', function() {
+  passModalInstance = new bootstrap.Modal(document.getElementById('passModal'));
+  visitorEntryModalInstance = new bootstrap.Modal(document.getElementById('visitorEntryModal'));
+  visitorExitModalInstance = new bootstrap.Modal(document.getElementById('visitorExitModal'));
+  visitorDetailModalInstance = new bootstrap.Modal(document.getElementById('visitorDetailModal'));
+
+  // FIX: clean up visitor camera AND intervals when modal closes
+  document.getElementById('visitorEntryModal').addEventListener('hidden.bs.modal', function() {
+    stopVisitorCamera();
+    if (visitorEntryTimeInterval) { clearInterval(visitorEntryTimeInterval); visitorEntryTimeInterval = null; }
+  });
+
+  // FIX: clean up exit clock when modal closes
+  document.getElementById('visitorExitModal').addEventListener('hidden.bs.modal', function() {
+    if (exitClockInterval) { clearInterval(exitClockInterval); exitClockInterval = null; }
+  });
+
+  setInterval(function() {
+    var el = document.getElementById('liveClock');
+    if (el) el.textContent = new Date().toLocaleTimeString('en-GB');
+  }, 1000);
+
+  document.getElementById('loginPassword').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') doLogin();
+  });
+});
+
+// ════════════════════════════════════════════════════════════════
+// SIDEBAR
+// ════════════════════════════════════════════════════════════════
+function openSidebar() {
+  document.getElementById('sidebar').classList.add('visible');
+  document.getElementById('sidebarOverlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('visible');
+  document.getElementById('sidebarOverlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// ════════════════════════════════════════════════════════════════
+// CAMERA — MAIN FORM
+// ════════════════════════════════════════════════════════════════
+function startCamera() {
+  hideCamWarning();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showCamWarning('Camera API not supported in this browser. Please use Chrome or Safari on HTTPS.');
+    return;
+  }
+  stopCamera(false);
+  var constraints = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
+  navigator.mediaDevices.getUserMedia(constraints)
+    .then(function(stream) {
+      camStream = stream;
+      var video = document.getElementById('formVideoPreview');
+      video.srcObject = stream;
+      video.onloadedmetadata = function() {
+        video.play().then(function() {
+          document.getElementById('camPlaceholder').style.display = 'none';
+          document.getElementById('imgPreviewContainer').style.display = 'none';
+          video.style.display = 'block';
+          document.getElementById('btnCapture').disabled = false;
+          document.getElementById('btnStopCam').style.display = 'inline-flex';
+          document.getElementById('btnStartCam').style.display = 'none';
+          showToast('Camera started', 'success');
+        }).catch(function(err) {
+          showCamWarning('Could not start video: ' + err.message);
+        });
+      };
+    })
+    .catch(function(err) {
+      handleCameraError(err, 'camWarning', 'camWarningMsg');
+    });
+}
+
+function stopCamera(resetUI) {
+  if (resetUI === undefined) resetUI = true;
+  if (camStream) { camStream.getTracks().forEach(function(t) { t.stop(); }); camStream = null; }
+  var video = document.getElementById('formVideoPreview');
+  if (video) { video.pause(); video.srcObject = null; video.style.display = 'none'; }
+  if (resetUI) {
+    var hasImage = capturedImage !== null;
+    document.getElementById('camPlaceholder').style.display = hasImage ? 'none' : 'block';
+    document.getElementById('imgPreviewContainer').style.display = hasImage ? 'block' : 'none';
+    document.getElementById('btnCapture').disabled = true;
+    document.getElementById('btnStopCam').style.display = 'none';
+    document.getElementById('btnStartCam').style.display = 'inline-flex';
+  }
+}
+
+function capturePhoto() {
+  if (!camStream) { showToast('Camera not active', 'warn'); return; }
+  var video = document.getElementById('formVideoPreview');
+  if (!video.videoWidth) { showToast('Camera not ready yet', 'warn'); return; }
+  var canvas = document.getElementById('captureCanvas');
+  var dims = scaleDown(video.videoWidth, video.videoHeight, 800);
+  canvas.width = dims.w; canvas.height = dims.h;
+  canvas.getContext('2d').drawImage(video, 0, 0, dims.w, dims.h);
+  capturedImage = canvas.toDataURL('image/jpeg', 0.7);
+  showMainFormImagePreview(capturedImage);
+  stopCamera(true);
+  showToast('Photo captured!', 'success');
+}
+
+function showMainFormImagePreview(base64) {
+  document.getElementById('camPlaceholder').style.display = 'none';
+  document.getElementById('formVideoPreview').style.display = 'none';
+  document.getElementById('formImagePreview').src = base64;
+  document.getElementById('imgPreviewContainer').style.display = 'block';
+}
+
+function removeCapturedPhoto() {
+  capturedImage = null;
+  document.getElementById('p-file').value = '';
+  document.getElementById('formImagePreview').src = '';
+  document.getElementById('imgPreviewContainer').style.display = 'none';
+  document.getElementById('camPlaceholder').style.display = 'block';
+}
+
+// FIX: separate handler for main form file upload (was incorrectly writing to visitor cam variables)
+function handleMainFormFileUpload(input) {
+  if (!input.files || !input.files[0]) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var img = new Image();
+    img.onload = function() {
+      var canvas = document.createElement('canvas');
+      var dims = scaleDown(img.width, img.height, 800);
+      canvas.width = dims.w; canvas.height = dims.h;
+      canvas.getContext('2d').drawImage(img, 0, 0, dims.w, dims.h);
+      capturedImage = canvas.toDataURL('image/jpeg', 0.75);
+      showMainFormImagePreview(capturedImage);
+      showToast('Image uploaded!', 'success');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+function showCamWarning(msg) {
+  var el = document.getElementById('camWarning');
+  document.getElementById('camWarningMsg').textContent = msg;
+  el.style.display = 'block';
+}
+function hideCamWarning() { document.getElementById('camWarning').style.display = 'none'; }
+
+// ════════════════════════════════════════════════════════════════
+// VISITOR CAMERA — ENTRY MODAL
+// ════════════════════════════════════════════════════════════════
+function startVisitorCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showToast('Camera not supported on this device/browser', 'error'); return;
+  }
+  stopVisitorCamera(false);
+  var constraints = { video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
+  navigator.mediaDevices.getUserMedia(constraints)
+    .then(function(stream) {
+      vcamStream = stream;
+      var video = document.getElementById('vcamVideo');
+      video.srcObject = stream;
+      video.onloadedmetadata = function() {
+        video.play().then(function() {
+          document.getElementById('vcamPlaceholder').style.display = 'none';
+          document.getElementById('vcamPreviewWrap').style.display = 'none';
+          video.style.display = 'block';
+          document.getElementById('vBtnSnap').disabled = false;
+          document.getElementById('vBtnStop').style.display = 'inline-flex';
+          document.getElementById('vBtnStart').style.display = 'none';
+          showToast('Visitor camera started', 'success');
+        });
+      };
+    })
+    .catch(function(err) {
+      showToast('Camera error: ' + (err.message || err.name), 'error');
+    });
+}
+
+function stopVisitorCamera(resetUI) {
+  if (resetUI === undefined) resetUI = true;
+  if (vcamStream) { vcamStream.getTracks().forEach(function(t) { t.stop(); }); vcamStream = null; }
+  var video = document.getElementById('vcamVideo');
+  if (video) { video.pause(); video.srcObject = null; video.style.display = 'none'; }
+  if (resetUI) {
+    var hasImg = vcapturedImage !== null;
+    document.getElementById('vcamPlaceholder').style.display = hasImg ? 'none' : 'block';
+    document.getElementById('vcamPreviewWrap').style.display = hasImg ? 'block' : 'none';
+    document.getElementById('vBtnSnap').disabled = true;
+    document.getElementById('vBtnStop').style.display = 'none';
+    document.getElementById('vBtnStart').style.display = 'inline-flex';
+  }
+}
+
+function snapVisitorPhoto() {
+  if (!vcamStream) { showToast('Camera not active', 'warn'); return; }
+  var video = document.getElementById('vcamVideo');
+  if (!video.videoWidth) { showToast('Camera not ready', 'warn'); return; }
+  var canvas = document.getElementById('vcaptureCanvas');
+  var dims = scaleDown(video.videoWidth, video.videoHeight, 600);
+  canvas.width = dims.w; canvas.height = dims.h;
+  canvas.getContext('2d').drawImage(video, 0, 0, dims.w, dims.h);
+  vcapturedImage = canvas.toDataURL('image/jpeg', 0.8);
+  document.getElementById('vcamPreviewImg').src = vcapturedImage;
+  document.getElementById('vcamPreviewWrap').style.display = 'block';
+  document.getElementById('vcamPlaceholder').style.display = 'none';
+  stopVisitorCamera(false);
+  document.getElementById('vBtnSnap').disabled = true;
+  document.getElementById('vBtnStop').style.display = 'none';
+  document.getElementById('vBtnStart').style.display = 'inline-flex';
+  showToast('Visitor photo captured!', 'success');
+}
+
+function handleVisitorPhotoUpload(input) {
+  if (!input.files || !input.files[0]) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var img = new Image();
+    img.onload = function() {
+      var canvas = document.createElement('canvas');
+      var dims = scaleDown(img.width, img.height, 600);
+      canvas.width = dims.w; canvas.height = dims.h;
+      canvas.getContext('2d').drawImage(img, 0, 0, dims.w, dims.h);
+      vcapturedImage = canvas.toDataURL('image/jpeg', 0.8);
+      document.getElementById('vcamPreviewImg').src = vcapturedImage;
+      document.getElementById('vcamPreviewWrap').style.display = 'block';
+      document.getElementById('vcamPlaceholder').style.display = 'none';
+      showToast('Photo uploaded!', 'success');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+function clearVisitorPhoto() {
+  vcapturedImage = null;
+  document.getElementById('vcamPreviewImg').src = '';
+  document.getElementById('vcamPreviewWrap').style.display = 'none';
+  document.getElementById('vcamPlaceholder').style.display = 'block';
+  document.getElementById('v-photo-file').value = '';
+}
+
+// ════════════════════════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════════════════════════
+function scaleDown(width, height, maxDim) {
+  if (width > height) {
+    if (width > maxDim) { height = Math.round(height * maxDim / width); width = maxDim; }
+  } else {
+    if (height > maxDim) { width = Math.round(width * maxDim / height); height = maxDim; }
+  }
+  return { w: width, h: height };
+}
+
+function handleCameraError(err, warningId, msgId) {
+  var msg = 'Unable to access camera.';
+  if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') msg = 'Camera permission denied. Allow camera access in browser settings.';
+  else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') msg = 'No camera device found on this device.';
+  else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') msg = 'Camera is in use by another app. Close it and try again.';
+  else if (err.name === 'OverconstrainedError') msg = 'Camera constraints not supported. Try a different browser.';
+  else msg = err.message || 'Unknown error: ' + err.name;
+  var el = document.getElementById(warningId);
+  if (el) { el.style.display = 'block'; document.getElementById(msgId).textContent = msg; }
+  showToast(msg, 'error');
+}
+
+function formatDateTime(dt) {
+  if (!dt) return '—';
+  try {
+    var d = new Date(dt);
+    if (isNaN(d.getTime())) return dt; // return raw string if can't parse
+    return d.toLocaleString('en-GB', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  } catch(e) { return dt || '—'; }
+}
+
+function calcDuration(inTime, outTime) {
+  if (!inTime || !outTime) return '—';
+  var diff = Math.floor((new Date(outTime) - new Date(inTime)) / 1000);
+  if (isNaN(diff) || diff < 0) return '—';
+  var h = Math.floor(diff / 3600);
+  var m = Math.floor((diff % 3600) / 60);
+  return h + 'h ' + m + 'm';
+}
+
+function nowString() {
+  return new Date().toLocaleString('en-GB', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit' });
+}
+
+// ════════════════════════════════════════════════════════════════
+// AUTH
+// ════════════════════════════════════════════════════════════════
+function doLogin() {
+  var username = document.getElementById('loginUsername').value.trim();
+  var password = document.getElementById('loginPassword').value;
+  if (!username || !password) { showAuthError('Please enter username and password.'); return; }
+  var btn = document.getElementById('loginBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Authenticating...';
+  google.script.run
+    .withSuccessHandler(function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-sign-in-alt me-2"></i>ACCESS SYSTEM';
+      if (res.success) { SESSION = res.user; hideAuthError(); bootApp(); }
+      else showAuthError(res.message || 'Authentication failed.');
+    })
+    .withFailureHandler(function(err) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-sign-in-alt me-2"></i>ACCESS SYSTEM';
+      showAuthError('Server error: ' + err.message);
+    })
+    .handleLogin(username, password);
+}
+
+function doLogout() {
+  SESSION = null; REGISTRY = []; VISITOR_REGISTRY = [];
+  stopCamera(true); stopVisitorCamera();
+  if (visitorEntryTimeInterval) { clearInterval(visitorEntryTimeInterval); visitorEntryTimeInterval = null; }
+  if (exitClockInterval) { clearInterval(exitClockInterval); exitClockInterval = null; }
+  document.getElementById('appContainer').style.display = 'none';
+  document.getElementById('authContainer').style.display = 'flex';
+  document.getElementById('loginUsername').value = '';
+  document.getElementById('loginPassword').value = '';
+  closeSidebar();
+}
+
+function showAuthError(msg) {
+  var el = document.getElementById('authError');
+  document.getElementById('authErrorMsg').textContent = msg;
+  el.style.display = 'flex';
+}
+function hideAuthError() { document.getElementById('authError').style.display = 'none'; }
+
+// ════════════════════════════════════════════════════════════════
+// BOOT APP — ROLE-BASED NAV
+// FIX: unified navToPane() used everywhere; active state properly managed
+// ════════════════════════════════════════════════════════════════
+function bootApp() {
+  document.getElementById('authContainer').style.display = 'none';
+  document.getElementById('appContainer').style.display = 'block';
+  document.getElementById('sidebarAvatar').textContent = (SESSION.name || 'U')[0].toUpperCase();
+  document.getElementById('sidebarName').textContent = SESSION.name;
+  document.getElementById('sidebarRole').textContent = SESSION.role;
+
+  var nav = document.getElementById('navSection');
+
+  if (SESSION.role === 'Security') {
+    nav.innerHTML =
+      '<div class="nav-group-label">Gate Operations</div>' +
+      '<a class="nav-link" data-pane="pane-create" onclick="navToPane(\'pane-create\')">' +
+        '<i class="fas fa-pen-fancy"></i> <span>Issue Gate Pass</span></a>' +
+      '<a class="nav-link" data-pane="pane-visitor" onclick="navToPane(\'pane-visitor\'); syncVisitorData()">' +
+        '<i class="fas fa-id-card" style="color:#059669"></i> <span>Visitor Gate Pass</span></a>';
+    navToPane('pane-create');
+    return;
+  }
+
+  // Admin / Supervisor
+  nav.innerHTML =
+    '<a class="nav-link" data-pane="pane-dashboard" onclick="navToPane(\'pane-dashboard\')">' +
+      '<i class="fas fa-chart-pie"></i> <span>Dashboard</span></a>' +
+    '<div class="nav-group-label">Gate Ledger</div>' +
+    '<a class="nav-link" data-pane="pane-registry" data-dir="IN" onclick="loadRegistry(\'IN\'); navToPane(\'pane-registry\')">' +
+      '<i class="fas fa-sign-in-alt" style="color:var(--success)"></i> <span>Inbound (IN)</span></a>' +
+    '<a class="nav-link" data-pane="pane-registry" data-dir="OUT" onclick="loadRegistry(\'OUT\'); navToPane(\'pane-registry\')">' +
+      '<i class="fas fa-sign-out-alt" style="color:var(--danger)"></i> <span>Outbound (OUT)</span></a>' +
+    '<div class="nav-group-label">Operations</div>' +
+    '<a class="nav-link" data-pane="pane-create" onclick="navToPane(\'pane-create\')">' +
+      '<i class="fas fa-pen-fancy" style="color:var(--brand)"></i> <span>Issue Gate Pass</span></a>' +
+    '<a class="nav-link" data-pane="pane-visitor" onclick="navToPane(\'pane-visitor\'); syncVisitorData()">' +
+      '<i class="fas fa-id-card" style="color:#059669"></i> <span>Visitor Gate Pass</span></a>' +
+    '<a class="nav-link" data-pane="pane-scanner" onclick="navToPane(\'pane-scanner\')">' +
+      '<i class="fas fa-qrcode" style="color:var(--info)"></i> <span>Pass Scanner</span></a>' +
+    '<div class="nav-group-label">Reports</div>' +
+    '<a class="nav-link" data-pane="pane-reports" onclick="openReport(\'Gatepass\'); navToPane(\'pane-reports\')">' +
+      '<i class="fas fa-file-alt" style="color:var(--warning)"></i> <span>Gatepass Report</span></a>';
+
+  navToPane('pane-dashboard');
+  syncData();
+}
+
+// FIX: single unified function for all pane navigation + active state
+function navToPane(paneId) {
+  // Show correct pane, hide all others
+  document.querySelectorAll('.app-pane').forEach(function(p) {
+    if (p.id === paneId) {
+      p.style.display = 'block';
+      p.classList.add('visible');
+    } else {
+      p.style.display = 'none';
+      p.classList.remove('visible');
+    }
+  });
+
+  // FIX: active state on nav links by data-pane attribute
+  document.querySelectorAll('#navSection .nav-link').forEach(function(link) {
+    if (link.getAttribute('data-pane') === paneId) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+
+  // Close sidebar on mobile
+  if (window.innerWidth <= 991) closeSidebar();
+}
+
+// ════════════════════════════════════════════════════════════════
+// CHARTS
+// ════════════════════════════════════════════════════════════════
+function toggleChartRenderingMode() {
+  currentChartType = document.getElementById('chartTypeSelector').value;
+  if (globalChartCachedData) buildCharts(globalChartCachedData);
+}
+
+function buildCharts(chartData) {
+  globalChartCachedData = chartData;
+  if (!chartData || !chartData.length) return;
+  var labels = chartData.map(function(d) { return d.date ? d.date.slice(5) : ''; }); // show MM-DD on mobile
+  var inData = chartData.map(function(d) { return d.inbound; });
+  var outData = chartData.map(function(d) { return d.outbound; });
+  var baseOpts = {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { boxPadding: 4 } },
+    scales: {
+      y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { family: 'Outfit', size: 10 }, maxTicksLimit: 5 } },
+      x: { grid: { display: false }, ticks: { font: { family: 'Outfit', size: 10 }, maxRotation: 45 } }
+    }
+  };
+  if (chartIn) { chartIn.destroy(); chartIn = null; }
+  if (chartOut) { chartOut.destroy(); chartOut = null; }
+  var isBar = currentChartType === 'bar';
+  var ctxIn = document.getElementById('chartInbound');
+  var ctxOut = document.getElementById('chartOutbound');
+  if (!ctxIn || !ctxOut) return;
+  chartIn = new Chart(ctxIn.getContext('2d'), {
+    type: currentChartType,
+    data: { labels: labels, datasets: [{ label: 'IN', data: inData, backgroundColor: isBar ? '#10b981' : 'rgba(16,185,129,0.15)', borderColor: '#10b981', borderWidth: 2, fill: true, tension: 0.3, borderRadius: isBar ? 5 : 0 }] },
+    options: baseOpts
+  });
+  chartOut = new Chart(ctxOut.getContext('2d'), {
+    type: currentChartType,
+    data: { labels: labels, datasets: [{ label: 'OUT', data: outData, backgroundColor: isBar ? '#3b82f6' : 'rgba(59,130,246,0.15)', borderColor: '#3b82f6', borderWidth: 2, fill: true, tension: 0.3, borderRadius: isBar ? 5 : 0 }] },
+    options: baseOpts
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+// REGISTRY
+// ════════════════════════════════════════════════════════════════
+function loadRegistry(direction) {
+  DIRECTION_FILTER = direction;
+  var label = direction === 'IN' ? 'Inbound Gate Pass Records' : 'Outbound Gate Pass Records';
+  document.getElementById('registryTitle').innerHTML = '<i class="fas fa-table"></i>' + label;
+  if (document.getElementById('registrySearch')) document.getElementById('registrySearch').value = '';
+  if (document.getElementById('registryStatusFilter')) document.getElementById('registryStatusFilter').value = '';
+  renderRegistry();
+}
+
+function renderRegistry() {
+  var searchTerm = (document.getElementById('registrySearch') ? document.getElementById('registrySearch').value : '').toLowerCase();
+  var statusFilter = (document.getElementById('registryStatusFilter') ? document.getElementById('registryStatusFilter').value : '').toUpperCase();
+  var rows = REGISTRY.filter(function(p) { return p.Direction === DIRECTION_FILTER; });
+  if (searchTerm) {
+    rows = rows.filter(function(p) {
+      return (p.PassNo||'').toLowerCase().includes(searchTerm) ||
+             (p.VisitorName||'').toLowerCase().includes(searchTerm) ||
+             (p.VehicleNo||'').toLowerCase().includes(searchTerm) ||
+             (p.PassType||'').toLowerCase().includes(searchTerm) ||
+             (p.Company||'').toLowerCase().includes(searchTerm);
+    });
+  }
+  if (statusFilter) rows = rows.filter(function(p) { return (p.Status||'').toUpperCase() === statusFilter; });
+
+  var tbody = document.getElementById('registryBody');
+  tbody.innerHTML = '';
+  document.getElementById('registryCountLabel').textContent = rows.length + ' records';
+
+  var isAdmin = SESSION && SESSION.role === 'Admin';
+  var thBulk = document.getElementById('thBulkCheck');
+  if (thBulk) thBulk.style.display = isAdmin ? 'table-cell' : 'none';
+  var masterChk = document.getElementById('masterChk');
+  if (masterChk) masterChk.checked = false;
+  document.getElementById('bulkDeleteBtn').style.display = 'none';
+
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">No records found.</td></tr>';
+    return;
+  }
+
+  rows.forEach(function(p) {
+    var tr = document.createElement('tr');
+    var chkHtml = isAdmin ? '<td><input type="checkbox" class="row-chk" value="' + esc(p.PassNo) + '" onchange="evaluateBulkBtn()"></td>' : '<td></td>';
+    tr.innerHTML = chkHtml +
+      '<td><strong style="font-family:var(--mono);font-size:12px">' + esc(p.PassNo||'') + '</strong></td>' +
+      '<td><span style="font-size:11px">' + esc(p.CreatedTime||'') + '</span></td>' +
+      '<td><span class="badge bg-light text-dark border" style="font-size:10px;white-space:normal">' + esc(p.PassType||'') + '</span></td>' +
+      '<td>' + esc(p.VisitorName||'') + '</td>' +
+      '<td><code style="font-size:11px">' + esc(p.VehicleNo||'—') + '</code></td>' +
+      '<td><span class="pill ' + getStatusClass(p.Status) + '">' + esc(p.Status||'') + '</span></td>' +
+      '<td class="text-end"><button class="btn-xs btn-xs-brand view-btn" title="View"><i class="fas fa-eye"></i></button></td>';
+    tr.querySelector('.view-btn').addEventListener('click', function() { openPassDetail(p.PassNo); });
+    tbody.appendChild(tr);
+  });
+}
+
+function esc(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function getStatusClass(status) {
+  var s = (status || '').toUpperCase();
+  if (s === 'CONFIRMED' || s === 'APPROVED') return 'pill-confirmed';
+  if (s === 'REJECTED') return 'pill-rejected';
+  return 'pill-pending';
+}
+
+function toggleAllCheckboxes(masterChk) {
+  document.querySelectorAll('.row-chk').forEach(function(cb) { cb.checked = masterChk.checked; });
+  evaluateBulkBtn();
+}
+
+function evaluateBulkBtn() {
+  var selected = document.querySelectorAll('.row-chk:checked').length;
+  document.getElementById('bulkDeleteBtn').style.display = selected ? 'inline-flex' : 'none';
+}
+
+// ════════════════════════════════════════════════════════════════
+// VISITOR MODULE
+// ════════════════════════════════════════════════════════════════
+function openVisitorEntryModal() {
+  ['v-name','v-idno','v-company','v-mobile','v-address','v-meeting'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  document.getElementById('v-purpose').value = '';
+  document.getElementById('v-gate').value = 'Gate 1';
+  vcapturedImage = null;
+  clearVisitorPhoto();
+  document.getElementById('v-photo-file').value = '';
+  document.getElementById('v-intime').value = nowString();
+
+  visitorEntryModalInstance.show();
+
+  // FIX: clear any previous interval before starting new one
+  if (visitorEntryTimeInterval) { clearInterval(visitorEntryTimeInterval); visitorEntryTimeInterval = null; }
+  visitorEntryTimeInterval = setInterval(function() {
+    var el = document.getElementById('v-intime');
+    // FIX: check element exists (modal may be closed)
+    if (el && document.getElementById('visitorEntryModal').classList.contains('show')) {
+      el.value = nowString();
+    } else {
+      clearInterval(visitorEntryTimeInterval);
+      visitorEntryTimeInterval = null;
+    }
+  }, 1000);
+}
+
+function submitVisitorEntry() {
+  var name = document.getElementById('v-name').value.trim();
+  var idno = document.getElementById('v-idno').value.trim();
+  var company = document.getElementById('v-company').value.trim();
+  var mobile = document.getElementById('v-mobile').value.trim();
+  var address = document.getElementById('v-address').value.trim();
+  var purpose = document.getElementById('v-purpose').value;
+  var meeting = document.getElementById('v-meeting').value.trim();
+  var gate = document.getElementById('v-gate').value;
+  var intime = document.getElementById('v-intime').value;
+
+  if (!name) { showToast('Visitor name is required', 'error'); return; }
+  if (!idno) { showToast('ID / Passport number is required', 'error'); return; }
+  if (!company) { showToast('Company name is required', 'error'); return; }
+  if (!mobile) { showToast('Mobile number is required', 'error'); return; }
+  if (!purpose) { showToast('Purpose of visit is required', 'error'); return; }
+  if (!meeting) { showToast('Person to meet is required', 'error'); return; }
+
+  showLoader();
+  var passNo = 'VP-' + Math.floor(10000 + Math.random() * 90000);
+  var visitorData = {
+    PassNo: passNo,
+    VisitorName: name,
+    IdentityNo: idno,
+    Company: company,
+    ContactNo: mobile,
+    Address: address || '—',
+    Purpose: purpose,
+    Meeting: meeting,
+    GateNo: gate || 'Gate 1',
+    InTime: intime,
+    OutTime: '',
+    PhotoUrl: vcapturedImage || '',
+    Status: 'IN',
+    CreatedBy: SESSION ? SESSION.username : 'Security'
+  };
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      hideLoader();
+      if (res.success) {
+        showToast('Visitor pass issued: ' + passNo, 'success');
+        VISITOR_REGISTRY.unshift(visitorData);
+        renderVisitorRegistry();
+        visitorEntryModalInstance.hide();
+      } else {
+        showToast('Error: ' + (res.message || 'Unknown error'), 'error');
+      }
+    })
+    .withFailureHandler(function(err) {
+      hideLoader();
+      showToast('Connection error: ' + err.toString(), 'error');
+    })
+    .addVisitorRowToDatabase(visitorData);
+}
+
+// ════════════════════════════════════════════════════════════════
+// VISITOR EXIT
+// ════════════════════════════════════════════════════════════════
+function openVisitorExitModal() {
+  document.getElementById('exit-passno-input').value = '';
+  document.getElementById('exitLookupResult').innerHTML = '';
+  document.getElementById('exitStep1').style.display = 'block';
+  document.getElementById('exitStep2').style.display = 'none';
+  exitCurrentPassNo = null;
+  document.getElementById('exitModalFooter').innerHTML =
+    '<button type="button" class="btn-outline" data-bs-dismiss="modal">Cancel</button>';
+  visitorExitModalInstance.show();
+}
+
+function lookupVisitorForExit() {
+  var raw = document.getElementById('exit-passno-input').value.trim();
+  if (!raw) { showToast('Enter a Gate Pass number', 'warn'); return; }
+  // FIX: normalize both sides for comparison
+  var passNo = raw.toUpperCase();
+  var vp = null;
+  for (var i = 0; i < VISITOR_REGISTRY.length; i++) {
+    if ((VISITOR_REGISTRY[i].PassNo || '').toUpperCase() === passNo) {
+      vp = VISITOR_REGISTRY[i];
+      break;
+    }
+  }
+
+  var resultDiv = document.getElementById('exitLookupResult');
+
+  if (!vp) {
+    resultDiv.innerHTML =
+      '<div class="p-3 border border-danger rounded" style="background:var(--danger-bg)">' +
+      '<i class="fas fa-times-circle text-danger me-2"></i>' +
+      '<strong style="color:var(--danger)">Visitor Pass Not Found</strong><br>' +
+      '<span style="font-size:12px;color:var(--text-2)">No record for: <code>' + esc(raw) + '</code></span></div>';
+    return;
+  }
+
+  if ((vp.Status || '').toUpperCase() === 'OUT') {
+    resultDiv.innerHTML =
+      '<div class="p-3 border border-warning rounded" style="background:var(--warning-bg)">' +
+      '<i class="fas fa-exclamation-triangle" style="color:var(--warning)"></i> ' +
+      '<strong style="color:var(--warning)">Visitor Already Exited</strong><br>' +
+      '<span style="font-size:12px">' + esc(vp.VisitorName) + ' exited at ' + formatDateTime(vp.OutTime) + '</span></div>';
+    return;
+  }
+
+  exitCurrentPassNo = vp.PassNo;
+  var imgHtml = vp.PhotoUrl
+    ? '<img src="' + vp.PhotoUrl + '" style="width:65px;height:65px;border-radius:50%;object-fit:cover;border:3px solid var(--brand)" onerror="this.style.display=\'none\'">'
+    : '<div style="width:65px;height:65px;border-radius:50%;background:var(--brand-light);display:flex;align-items:center;justify-content:center;font-size:1.6rem;color:var(--brand)"><i class="fas fa-user"></i></div>';
+
+  document.getElementById('exitStep2').style.display = 'block';
+  document.getElementById('exitStep2').innerHTML =
+    '<div class="border rounded p-3" style="background:var(--bg)">' +
+    '<div class="d-flex align-items-center gap-3 mb-3">' + imgHtml +
+    '<div><div style="font-size:1rem;font-weight:700;color:var(--text)">' + esc(vp.VisitorName) + '</div>' +
+    '<div style="font-size:12px;color:var(--text-3)">ID: ' + esc(vp.IdentityNo||'—') + '</div>' +
+    '<span class="pill pill-visitor-in mt-1" style="display:inline-flex"><i class="fas fa-circle" style="font-size:7px;margin-top:4px"></i> Currently IN</span>' +
+    '</div></div>' +
+    '<table class="detail-table">' +
+    '<tr><td>Pass No</td><td><code style="color:var(--brand);font-weight:700">' + esc(vp.PassNo) + '</code></td></tr>' +
+    '<tr><td>Company</td><td>' + esc(vp.Company||'—') + '</td></tr>' +
+    '<tr><td>Phone</td><td>' + esc(vp.ContactNo||'—') + '</td></tr>' +
+    '<tr><td>Purpose</td><td>' + esc(vp.Purpose||'—') + '</td></tr>' +
+    '<tr><td>In Time</td><td><strong style="color:var(--success)">' + formatDateTime(vp.InTime) + '</strong></td></tr>' +
+    '</table>' +
+    '<div class="mt-3 p-2 rounded" style="background:var(--brand-light);border:1px solid #c3d9f0">' +
+    '<label class="form-label" style="font-size:11px">Exit Time (Auto)</label>' +
+    '<input type="text" id="exit-outtime-display" class="form-control" readonly style="font-family:var(--mono);font-weight:700;color:var(--brand);background:#fff">' +
+    '</div></div>';
+
+  var outEl = document.getElementById('exit-outtime-display');
+  if (outEl) outEl.value = nowString();
+
+  // FIX: clear any old interval before starting new one
+  if (exitClockInterval) { clearInterval(exitClockInterval); exitClockInterval = null; }
+  exitClockInterval = setInterval(function() {
+    var el = document.getElementById('exit-outtime-display');
+    if (el) { el.value = nowString(); }
+    else { clearInterval(exitClockInterval); exitClockInterval = null; }
+  }, 1000);
+
+  var pno = vp.PassNo;
+  document.getElementById('exitModalFooter').innerHTML =
+    '<button type="button" class="btn-outline" data-bs-dismiss="modal">Cancel</button>' +
+    '<button type="button" class="btn-solid btn-solid-warn" onclick="confirmVisitorExit(\'' + esc(pno) + '\')">' +
+    '<i class="fas fa-sign-out-alt"></i> Confirm Exit & Close Pass</button>';
+}
+
+function confirmVisitorExit(passNo) {
+  if (!passNo) { showToast('Missing Pass Number', 'warn'); return; }
+  // FIX: stop exit clock immediately
+  if (exitClockInterval) { clearInterval(exitClockInterval); exitClockInterval = null; }
+  var outTimeISO = new Date().toISOString();
+  showLoader();
+  google.script.run
+    .withSuccessHandler(function(res) {
+      hideLoader();
+      if (res.success) {
+        visitorExitModalInstance.hide();
+        showToast('Exit recorded for ' + passNo + '. Duration: ' + (res.duration || '—'), 'success');
+        var vIdx = -1;
+        for (var i = 0; i < VISITOR_REGISTRY.length; i++) {
+          if (VISITOR_REGISTRY[i].PassNo === passNo) { vIdx = i; break; }
+        }
+        if (vIdx !== -1) {
+          VISITOR_REGISTRY[vIdx].Status = 'OUT';
+          VISITOR_REGISTRY[vIdx].OutTime = outTimeISO;
+        }
+        renderVisitorRegistry();
+        // update dashboard counter
+        var el = document.getElementById('m-visitorsActive');
+        if (el) el.textContent = VISITOR_REGISTRY.filter(function(v) { return v.Status === 'IN'; }).length;
+      } else {
+        showToast('Error: ' + (res.message || 'Unknown error'), 'error');
+      }
+    })
+    .withFailureHandler(function(err) {
+      hideLoader();
+      showToast('Connection error: ' + err.message, 'error');
+    })
+    .recordVisitorExit({ passNo: passNo, outTime: outTimeISO, username: SESSION ? SESSION.username : 'Security' });
+}
+
+// ════════════════════════════════════════════════════════════════
+// VISITOR REGISTRY TABLE
+// ════════════════════════════════════════════════════════════════
+function syncVisitorData() {
+  showLoader();
+  google.script.run
+    .withSuccessHandler(function(res) {
+      hideLoader();
+      if (res.success) {
+        VISITOR_REGISTRY = res.visitors || [];
+        renderVisitorRegistry();
+        var activeCount = VISITOR_REGISTRY.filter(function(v) { return v.Status === 'IN'; }).length;
+        var el = document.getElementById('m-visitorsActive');
+        if (el) el.textContent = activeCount;
+      } else {
+        showToast('Visitor sync failed: ' + (res.message || ''), 'error');
+      }
+    })
+    .withFailureHandler(function(err) {
+      hideLoader();
+      showToast('Connection error: ' + err.message, 'error');
+    })
+    .fetchVisitorRegistry();
+}
+
+function renderVisitorRegistry() {
+  var searchTerm = (document.getElementById('visitorSearch') ? document.getElementById('visitorSearch').value : '').toLowerCase();
+  var statusFilter = document.getElementById('visitorStatusFilter') ? document.getElementById('visitorStatusFilter').value : '';
+  var rows = VISITOR_REGISTRY.slice();
+
+  if (searchTerm) {
+    rows = rows.filter(function(v) {
+      return (v.PassNo||'').toLowerCase().includes(searchTerm) ||
+             (v.VisitorName||'').toLowerCase().includes(searchTerm) ||
+             (v.IdentityNo||'').toLowerCase().includes(searchTerm) ||
+             (v.Company||'').toLowerCase().includes(searchTerm) ||
+             (v.ContactNo||'').toLowerCase().includes(searchTerm);
+    });
+  }
+  if (statusFilter) rows = rows.filter(function(v) { return (v.Status||'IN').toUpperCase() === statusFilter; });
+
+  var tbody = document.getElementById('visitorRegistryBody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  var countEl = document.getElementById('visitorCountLabel');
+  if (countEl) countEl.textContent = rows.length + ' records';
+
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="10" class="text-center py-4 text-muted">No visitor records found.</td></tr>';
+    return;
+  }
+
+  rows.forEach(function(v) {
+    var isIn = (v.Status||'IN').toUpperCase() === 'IN';
+    var statusPill = isIn
+      ? '<span class="pill pill-visitor-in"><i class="fas fa-circle" style="font-size:7px;margin-top:3px"></i> IN</span>'
+      : '<span class="pill pill-visitor-out"><i class="fas fa-sign-out-alt" style="font-size:9px"></i> OUT</span>';
+    var duration = calcDuration(v.InTime, v.OutTime);
+    var tr = document.createElement('tr');
+    var photoHtml = v.PhotoUrl
+      ? '<img src="' + v.PhotoUrl + '" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:2px solid var(--border);flex-shrink:0" onerror="this.style.display=\'none\'">'
+      : '<div style="width:28px;height:28px;border-radius:50%;background:var(--brand-light);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--brand);flex-shrink:0"><i class="fas fa-user"></i></div>';
+    tr.innerHTML =
+      '<td><strong style="font-family:var(--mono);font-size:11px;color:var(--brand)">' + esc(v.PassNo||'') + '</strong></td>' +
+      '<td><div style="display:flex;align-items:center;gap:7px">' + photoHtml + '<span>' + esc(v.VisitorName||'') + '</span></div></td>' +
+      '<td><code style="font-size:11px">' + esc(v.IdentityNo||'—') + '</code></td>' +
+      '<td style="font-size:12px">' + esc(v.Company||'—') + '</td>' +
+      '<td style="font-size:12px">' + esc(v.ContactNo||'—') + '</td>' +
+      '<td style="font-size:11px">' + formatDateTime(v.InTime) + '</td>' +
+      '<td style="font-size:11px">' + (v.OutTime ? formatDateTime(v.OutTime) : '<span class="text-muted">—</span>') + '</td>' +
+      '<td>' + (v.OutTime ? '<span style="font-family:var(--mono);font-size:11px;background:var(--brand-light);color:var(--brand);padding:2px 8px;border-radius:5px;font-weight:700">' + duration + '</span>' : '<span class="text-muted" style="font-size:11px">Active</span>') + '</td>' +
+      '<td>' + statusPill + '</td>' +
+      '<td class="text-end"><div class="d-flex gap-1 justify-content-end">' +
+      '<button class="btn-xs btn-xs-brand view-vp-btn" title="View"><i class="fas fa-eye"></i></button>' +
+      (isIn ? '<button class="btn-xs btn-xs-warn exit-vp-btn" title="Exit"><i class="fas fa-sign-out-alt"></i></button>' : '') +
+      '</div></td>';
+    tr.querySelector('.view-vp-btn').addEventListener('click', function() { openVisitorDetail(v.PassNo); });
+    if (isIn) {
+      tr.querySelector('.exit-vp-btn').addEventListener('click', function() {
+        openVisitorExitModal();
+        // FIX: wait for modal to be shown before populating (use shown.bs.modal event once)
+        var modalEl = document.getElementById('visitorExitModal');
+        function onShown() {
+          document.getElementById('exit-passno-input').value = v.PassNo;
+          lookupVisitorForExit();
+          modalEl.removeEventListener('shown.bs.modal', onShown);
+        }
+        modalEl.addEventListener('shown.bs.modal', onShown);
+      });
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+// VISITOR DETAIL POPUP
+// ════════════════════════════════════════════════════════════════
+function openVisitorDetail(passNo) {
+  var v = null;
+  for (var i = 0; i < VISITOR_REGISTRY.length; i++) {
+    if (VISITOR_REGISTRY[i].PassNo === passNo) { v = VISITOR_REGISTRY[i]; break; }
+  }
+  if (!v) { showToast('Visitor record not found', 'error'); return; }
+
+  var isIn = (v.Status||'IN').toUpperCase() === 'IN';
+  var duration = calcDuration(v.InTime, v.OutTime);
+  var imgHtml = v.PhotoUrl
+    ? '<img src="' + v.PhotoUrl + '" class="visitor-photo-circle" onerror="this.style.display=\'none\'">'
+    : '<div class="visitor-photo-placeholder"><i class="fas fa-user"></i></div>';
+
+  document.getElementById('visitorDetailBody').innerHTML =
+    '<div class="vpass-header">' +
+    '<div class="d-flex justify-content-between align-items-start flex-wrap gap-3">' +
+    '<div class="d-flex align-items-center gap-3">' + imgHtml +
+    '<div><h4>' + esc(v.VisitorName) + '</h4><small>Transmech LLC — Visitor Management</small>' +
+    '<div class="vpass-barcode">' + esc(v.PassNo) + '</div></div></div>' +
+    '<div class="text-end">' +
+    (isIn
+      ? '<span class="pill" style="font-size:11px;background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.4);color:#fff"><i class="fas fa-circle" style="font-size:7px"></i> INSIDE</span>'
+      : '<span class="pill" style="font-size:11px;background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.4);color:#fff"><i class="fas fa-check-circle" style="font-size:9px"></i> EXITED</span>') +
+    (v.OutTime ? '<div class="duration-badge mt-2">&#9201; ' + duration + '</div>' : '') +
+    '</div></div></div>' +
+    '<div class="p-3 p-md-4"><div class="row g-3">' +
+    '<div class="col-lg-6">' +
+    '<div style="font-size:11px;color:#059669;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;border-bottom:2px solid #d1fae5;padding-bottom:6px;margin-bottom:12px">Visitor Information</div>' +
+    '<table class="detail-table">' +
+    '<tr><td>Pass No</td><td><code style="color:var(--brand);font-weight:700">' + esc(v.PassNo) + '</code></td></tr>' +
+    '<tr><td>Full Name</td><td>' + esc(v.VisitorName||'—') + '</td></tr>' +
+    '<tr><td>ID / Passport</td><td><code style="font-size:12px">' + esc(v.IdentityNo||'—') + '</code></td></tr>' +
+    '<tr><td>Company</td><td>' + esc(v.Company||'—') + '</td></tr>' +
+    '<tr><td>Phone</td><td>' + esc(v.ContactNo||'—') + '</td></tr>' +
+    '<tr><td>Address</td><td>' + esc(v.Address||'—') + '</td></tr>' +
+    '<tr><td>Purpose</td><td>' + esc(v.Purpose||'—') + '</td></tr>' +
+    '<tr><td>Meeting</td><td>' + esc(v.Meeting||'—') + '</td></tr>' +
+    '<tr><td>Gate</td><td>' + esc(v.GateNo||'—') + '</td></tr>' +
+    '</table></div>' +
+    '<div class="col-lg-6">' +
+    '<div style="font-size:11px;color:#059669;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;border-bottom:2px solid #d1fae5;padding-bottom:6px;margin-bottom:12px">Time & Duration</div>' +
+    '<table class="detail-table">' +
+    '<tr><td>In Time</td><td><strong style="color:var(--success)">' + formatDateTime(v.InTime) + '</strong></td></tr>' +
+    '<tr><td>Out Time</td><td>' + (v.OutTime ? '<strong style="color:var(--danger)">' + formatDateTime(v.OutTime) + '</strong>' : '<span class="text-muted">Still inside</span>') + '</td></tr>' +
+    '<tr><td>Duration</td><td>' + (v.OutTime ? '<span style="font-family:var(--mono);font-size:1rem;font-weight:700;color:var(--brand)">' + duration + '</span>' : '<span class="text-muted">Active</span>') + '</td></tr>' +
+    '<tr><td>Status</td><td>' + (isIn ? '<span class="pill pill-visitor-in">IN</span>' : '<span class="pill pill-visitor-out">OUT</span>') + '</td></tr>' +
+    '<tr><td>Created By</td><td>' + esc(v.CreatedBy||'—') + '</td></tr>' +
+    '</table>' +
+    '<div class="mt-3"><div class="form-label text-muted" style="font-size:11px">Visitor Photo</div>' +
+    (v.PhotoUrl
+      ? '<img src="' + v.PhotoUrl + '" style="width:100%;max-height:160px;object-fit:contain;border-radius:10px;border:1px solid var(--border)" onerror="this.outerHTML=\'<div class=\\\'p-3 text-center text-muted bg-light border rounded\\\' style=\\\'font-size:12px\\\'><i class=\\\'far fa-image fa-2x d-block mb-1\\\'></i>Not available</div>\'">'
+      : '<div class="p-3 text-center text-muted bg-light border rounded" style="font-size:12px"><i class="far fa-image fa-2x d-block mb-1"></i>No photo</div>') +
+    '</div></div></div></div>';
+
+  var actionsDiv = document.getElementById('visitorDetailActions');
+  actionsDiv.innerHTML = '';
+
+  if (isIn) {
+    var exitBtn = document.createElement('button');
+    exitBtn.className = 'btn-solid btn-solid-warn';
+    exitBtn.innerHTML = '<i class="fas fa-sign-out-alt"></i> Record Exit';
+    var vPassNo = v.PassNo;
+    exitBtn.onclick = function() {
+      visitorDetailModalInstance.hide();
+      openVisitorExitModal();
+      var modalEl = document.getElementById('visitorExitModal');
+      function onShown() {
+        document.getElementById('exit-passno-input').value = vPassNo;
+        lookupVisitorForExit();
+        modalEl.removeEventListener('shown.bs.modal', onShown);
+      }
+      modalEl.addEventListener('shown.bs.modal', onShown);
+    };
+    actionsDiv.appendChild(exitBtn);
+  }
+
+  var printBtn = document.createElement('button');
+  printBtn.className = 'btn-xs btn-xs-brand';
+  printBtn.innerHTML = '<i class="fas fa-print"></i> Print Pass';
+  printBtn.onclick = function() { printVisitorPass(v); };
+  actionsDiv.appendChild(printBtn);
+
+  visitorDetailModalInstance.show();
+}
+
+function printVisitorPass(v) {
+  var duration = calcDuration(v.InTime, v.OutTime);
+  // FIX: mobile-safe print - use a data URL instead of window.open which is blocked
+  var html = '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
+    '<meta name="viewport" content="width=device-width">' +
+    '<title>Visitor Gate Pass - ' + esc(v.PassNo) + '</title>' +
+    '<style>body{font-family:Arial,sans-serif;padding:20px;max-width:560px;margin:auto;color:#1e293b}' +
+    '.header{background:linear-gradient(135deg,#065f46,#059669);color:#fff;padding:18px;border-radius:10px;margin-bottom:18px;display:flex;align-items:center;gap:14px}' +
+    '.header img{width:70px;height:70px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,0.5)}' +
+    '.ph{width:70px;height:70px;border-radius:50%;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:1.8rem}' +
+    'h2{margin:0 0 3px;font-size:1.1rem}' +
+    '.pno{background:rgba(255,255,255,0.2);border-radius:4px;padding:3px 8px;font-family:monospace;font-size:10px;letter-spacing:0.15em;display:inline-block;margin-top:5px}' +
+    'table{width:100%;border-collapse:collapse;margin-bottom:14px}' +
+    'td{padding:6px 8px;border-bottom:1px solid #e2e8f0;font-size:12px}' +
+    'td:first-child{font-weight:bold;color:#64748b;width:140px}' +
+    '.sec{font-size:9px;font-weight:800;color:#059669;text-transform:uppercase;letter-spacing:0.08em;border-bottom:2px solid #d1fae5;padding-bottom:4px;margin:12px 0 7px}' +
+    '.dur{font-family:monospace;font-size:1rem;font-weight:700;color:#0f4c81;background:#e8f1fb;padding:3px 10px;border-radius:5px;display:inline-block}' +
+    '.s-in{background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:4px;font-weight:800;font-size:10px}' +
+    '.s-out{background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:4px;font-weight:800;font-size:10px}' +
+    '.footer{margin-top:18px;text-align:center;font-size:10px;color:#94a3b8;border-top:1px solid #e2e8f0;padding-top:10px}' +
+    '@media print{button{display:none}}' +
+    '</style></head><body>' +
+    '<div class="header">' +
+    (v.PhotoUrl ? '<img src="' + v.PhotoUrl + '" onerror="this.outerHTML=\'<div class=\\\'ph\\\'>&#128100;</div>\'">' : '<div class="ph">&#128100;</div>') +
+    '<div><h2>Transmech LLC — Visitor Gate Pass</h2>' +
+    '<div style="font-size:10px;opacity:0.75">Industrial Area 3, Jebel Ali, Dubai, UAE</div>' +
+    '<div class="pno">' + esc(v.PassNo) + '</div></div></div>' +
+    '<div class="sec">Visitor Information</div>' +
+    '<table>' +
+    '<tr><td>Full Name</td><td>' + esc(v.VisitorName||'—') + '</td></tr>' +
+    '<tr><td>ID / Passport</td><td>' + esc(v.IdentityNo||'—') + '</td></tr>' +
+    '<tr><td>Company</td><td>' + esc(v.Company||'—') + '</td></tr>' +
+    '<tr><td>Phone</td><td>' + esc(v.ContactNo||'—') + '</td></tr>' +
+    '<tr><td>Address</td><td>' + esc(v.Address||'—') + '</td></tr>' +
+    '<tr><td>Purpose</td><td>' + esc(v.Purpose||'—') + '</td></tr>' +
+    '<tr><td>Person to Meet</td><td>' + esc(v.Meeting||'—') + '</td></tr>' +
+    '<tr><td>Gate</td><td>' + esc(v.GateNo||'—') + '</td></tr>' +
+    '</table>' +
+    '<div class="sec">Visit Timing</div>' +
+    '<table>' +
+    '<tr><td>Status</td><td>' + ((v.Status||'IN').toUpperCase()==='IN' ? '<span class="s-in">INSIDE</span>' : '<span class="s-out">EXITED</span>') + '</td></tr>' +
+    '<tr><td>In Time</td><td>' + formatDateTime(v.InTime) + '</td></tr>' +
+    '<tr><td>Out Time</td><td>' + (v.OutTime ? formatDateTime(v.OutTime) : '—') + '</td></tr>' +
+    '<tr><td>Duration</td><td>' + (v.OutTime ? '<span class="dur">' + duration + '</span>' : '—') + '</td></tr>' +
+    '</table>' +
+    '<div class="footer">Issued by: ' + esc(v.CreatedBy||'—') + ' &nbsp;|&nbsp; Printed: ' + new Date().toLocaleString() + '<br>Transmech LLC — Gate Control & Security System</div>' +
+    '<script>window.onload=function(){window.print();}<\/script>' +
+    '</body></html>';
+  // FIX: use Blob URL as fallback if popup blocked
+  try {
+    var win = window.open('', '_blank');
+    if (win) {
+      win.document.write(html);
+      win.document.close();
+    } else { throw new Error('blocked'); }
+  } catch(e) {
+    var blob = new Blob([html], { type: 'text/html' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.target = '_blank'; a.click();
+    setTimeout(function() { URL.revokeObjectURL(url); }, 3000);
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// PASS DETAIL MODAL
+// ════════════════════════════════════════════════════════════════
+function openPassDetail(passNo) {
+  var p = null;
+  for (var i = 0; i < REGISTRY.length; i++) { if (REGISTRY[i].PassNo === passNo) { p = REGISTRY[i]; break; } }
+  if (!p) { showToast('Pass not found', 'error'); return; }
+
+  var imgHtml = p.ImageUrl
+    ? '<img src="' + p.ImageUrl + '" class="img-fluid rounded border" style="max-height:180px;width:100%;object-fit:contain" onerror="this.style.display=\'none\'">'
+    : '<div class="p-3 text-center text-muted bg-light border rounded" style="font-size:12px"><i class="far fa-image fa-2x d-block mb-1"></i>No image</div>';
+
+  document.getElementById('passModalBody').innerHTML =
+    '<div class="pass-header">' +
+    '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">' +
+    '<div><h4>Transmech LLC — Gate Pass</h4><small>Industrial Area 3, Jebel Ali, Dubai, UAE</small>' +
+    '<div class="pass-barcode">' + esc(p.PassNo) + '</div></div>' +
+    '<div class="text-end"><span class="pill ' + getStatusClass(p.Status) + '" style="font-size:12px">' + esc(p.Status) + '</span><br>' +
+    '<small style="opacity:0.7;font-size:10px">' + esc(p.GateNo||'') + ' | ' + esc(p.Direction) + '</small></div>' +
+    '</div></div>' +
+    '<div class="p-3 p-md-4"><div class="row g-3">' +
+    '<div class="col-lg-7">' +
+    '<div style="font-size:11px;color:var(--brand);font-weight:800;text-transform:uppercase;letter-spacing:0.08em;border-bottom:2px solid var(--brand-light);padding-bottom:6px;margin-bottom:12px">' + esc((p.PassType||'').toUpperCase()) + ' — ' + esc(p.Direction) + '</div>' +
+    '<table class="detail-table">' +
+    '<tr><td>Date / Time</td><td>' + esc(p.CreatedTime||'—') + '</td></tr>' +
+    '<tr><td>Pass No</td><td><code style="color:var(--brand);font-weight:700">' + esc(p.PassNo) + '</code></td></tr>' +
+    '<tr><td>Name</td><td>' + esc(p.VisitorName||'—') + '</td></tr>' +
+    '<tr><td>Contact</td><td>' + esc(p.ContactNo||'—') + '</td></tr>' +
+    '<tr><td>Identity</td><td>' + esc(p.IdentityNo||'—') + '</td></tr>' +
+    '<tr><td>Company</td><td>' + esc(p.Company||'—') + '</td></tr>' +
+    '<tr><td>Vehicle</td><td><code>' + esc(p.VehicleNo||'—') + '</code></td></tr>' +
+    '<tr><td>Store Incharge</td><td>' + esc(p.StoreIncharge||'—') + '</td></tr>' +
+    '<tr><td>Invoice/PO</td><td>' + esc(p.InvoiceDocNo||'—') + '</td></tr>' +
+    '<tr><td>Weight</td><td>Net: <strong>' + esc(p.NetWeight||'0') + ' KG</strong> (G: ' + esc(p.GrossWeight||'0') + ' / T: ' + esc(p.TareWeight||'0') + ')</td></tr>' +
+    '<tr><td>Transporter</td><td>' + esc(p.TransporterName||'—') + '</td></tr>' +
+    '<tr><td>Destination</td><td>' + esc(p.ConsigneeAddress||'—') + '</td></tr>' +
+    '<tr><td>Created By</td><td>' + esc(p.CreatedBy||'—') + '</td></tr>' +
+    '<tr><td>Approved By</td><td>' + esc(p.ApprovedBy||'—') + '</td></tr>' +
+    '</table></div>' +
+    '<div class="col-lg-5">' +
+    '<div class="mb-3"><div class="form-label text-muted">Item Particulars</div>' +
+    '<div class="p-2 border rounded bg-light" style="white-space:pre-wrap;font-size:12px;font-family:var(--mono);min-height:70px;word-break:break-word">' + esc(p.Items||'—') + '</div></div>' +
+    '<div><div class="form-label text-muted">Captured Image</div>' + imgHtml + '</div>' +
+    '</div></div></div>';
+
+  var actionsDiv = document.getElementById('modalActionButtons');
+  actionsDiv.innerHTML = '';
+  var role = SESSION ? SESSION.role : '';
+  var status = (p.Status || '').toUpperCase();
+
+  if (status === 'PENDING' && (role === 'Admin' || role === 'Supervisor')) {
+    var approveBtn = document.createElement('button');
+    approveBtn.className = 'btn-solid btn-solid-success';
+    approveBtn.innerHTML = '<i class="fas fa-check"></i> Approve';
+    var pno1 = p.PassNo;
+    approveBtn.onclick = function() { processWorkflow(pno1, 'approve'); };
+    actionsDiv.appendChild(approveBtn);
+    var rejectBtn = document.createElement('button');
+    rejectBtn.className = 'btn-solid btn-solid-danger';
+    rejectBtn.innerHTML = '<i class="fas fa-ban"></i> Reject';
+    var pno2 = p.PassNo;
+    rejectBtn.onclick = function() { processWorkflow(pno2, 'reject'); };
+    actionsDiv.appendChild(rejectBtn);
+  } else if ((status === 'CONFIRMED' || status === 'APPROVED') && role === 'Admin') {
+    var revokeBtn = document.createElement('button');
+    revokeBtn.className = 'btn-xs btn-xs-danger';
+    revokeBtn.innerHTML = '<i class="fas fa-undo"></i> Revoke';
+    var pno3 = p.PassNo;
+    revokeBtn.onclick = function() { processWorkflow(pno3, 'reject'); };
+    actionsDiv.appendChild(revokeBtn);
+  }
+
+  if (role !== 'Security') {
+    var printBtn = document.createElement('button');
+    printBtn.className = 'btn-xs btn-xs-brand';
+    printBtn.innerHTML = '<i class="fas fa-print"></i> Print';
+    printBtn.onclick = function() { printPass(p); };
+    actionsDiv.appendChild(printBtn);
+  }
+
+  passModalInstance.show();
+}
+
+function printPass(p) {
+  var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Gate Pass - ' + esc(p.PassNo) + '</title>' +
+    '<style>body{font-family:Arial,sans-serif;padding:20px;max-width:560px;margin:auto}' +
+    'h2{color:#0f4c81}table{width:100%;border-collapse:collapse}' +
+    'td{padding:6px 8px;border-bottom:1px solid #eee;font-size:12px}' +
+    'td:first-child{font-weight:bold;color:#666;width:150px}' +
+    '.status{display:inline-block;padding:2px 8px;border-radius:4px;font-weight:bold;font-size:11px}' +
+    '.confirmed{background:#d1fae5;color:#059669}.pending{background:#fef3c7;color:#d97706}.rejected{background:#fee2e2;color:#dc2626}' +
+    '@media print{button{display:none}}</style></head><body>' +
+    '<h2>Transmech LLC — Gate Pass</h2>' +
+    '<p style="color:#666;font-size:12px">Industrial Area 3, Jebel Ali, Dubai, UAE</p><hr>' +
+    '<table>' +
+    '<tr><td>Pass No</td><td><strong>' + esc(p.PassNo) + '</strong></td></tr>' +
+    '<tr><td>Status</td><td><span class="status ' + (p.Status||'').toLowerCase() + '">' + esc(p.Status) + '</span></td></tr>' +
+    '<tr><td>Date / Time</td><td>' + esc(p.CreatedTime||'—') + '</td></tr>' +
+    '<tr><td>Direction</td><td>' + esc(p.Direction) + '</td></tr>' +
+    '<tr><td>Gate</td><td>' + esc(p.GateNo||'—') + '</td></tr>' +
+    '<tr><td>Pass Type</td><td>' + esc(p.PassType||'—') + '</td></tr>' +
+    '<tr><td>Name</td><td>' + esc(p.VisitorName||'—') + '</td></tr>' +
+    '<tr><td>Contact</td><td>' + esc(p.ContactNo||'—') + '</td></tr>' +
+    '<tr><td>Identity</td><td>' + esc(p.IdentityNo||'—') + '</td></tr>' +
+    '<tr><td>Company</td><td>' + esc(p.Company||'—') + '</td></tr>' +
+    '<tr><td>Vehicle</td><td>' + esc(p.VehicleNo||'—') + '</td></tr>' +
+    '<tr><td>Items</td><td>' + esc(p.Items||'—') + '</td></tr>' +
+    '<tr><td>Invoice/PO</td><td>' + esc(p.InvoiceDocNo||'—') + '</td></tr>' +
+    '<tr><td>Net Weight</td><td>' + esc(p.NetWeight||'0') + ' KG</td></tr>' +
+    '<tr><td>Store Incharge</td><td>' + esc(p.StoreIncharge||'—') + '</td></tr>' +
+    '<tr><td>Transporter</td><td>' + esc(p.TransporterName||'—') + '</td></tr>' +
+    '<tr><td>Created By</td><td>' + esc(p.CreatedBy||'—') + '</td></tr>' +
+    '<tr><td>Approved By</td><td>' + esc(p.ApprovedBy||'—') + '</td></tr>' +
+    '</table>' +
+    '<p style="margin-top:24px;font-size:10px;color:#999">Printed: ' + new Date().toLocaleString() + '</p>' +
+    '<script>window.onload=function(){window.print();}<\/script>' +
+    '</body></html>';
+  try {
+    var win = window.open('', '_blank');
+    if (win) { win.document.write(html); win.document.close(); }
+    else { throw new Error('blocked'); }
+  } catch(e) {
+    var blob = new Blob([html], { type: 'text/html' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.target = '_blank'; a.click();
+    setTimeout(function() { URL.revokeObjectURL(url); }, 3000);
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// WORKFLOW
+// ════════════════════════════════════════════════════════════════
+function processWorkflow(passNo, type) {
+  if (!confirm('Are you sure you want to ' + type + ' pass ' + passNo + '?')) return;
+  showLoader();
+  google.script.run
+    .withSuccessHandler(function(res) {
+      hideLoader();
+      passModalInstance.hide();
+      if (res.success) {
+        showToast('Pass ' + passNo + ' ' + (type === 'approve' ? 'Approved ✓' : 'Rejected ✗'), type === 'approve' ? 'success' : 'warn');
+        syncData();
+      } else {
+        showToast('Error: ' + (res.message || 'Unknown error'), 'error');
+      }
+    })
+    .withFailureHandler(function(err) { hideLoader(); showToast('Server error: ' + err.message, 'error'); })
+    .updateWorkflow({ passNo: passNo, type: type, username: SESSION.username });
+}
+
+// ════════════════════════════════════════════════════════════════
+// SUBMIT GATE PASS
+// ════════════════════════════════════════════════════════════════
+function submitPass(e) {
+  e.preventDefault();
+  var visitorName = document.getElementById('p-visitorName').value.trim();
+  var items = document.getElementById('p-items').value.trim();
+  if (!visitorName) { showToast('Please enter the person name', 'error'); return; }
+  if (!items) { showToast('Please enter item description', 'error'); return; }
+
+  var btn = document.getElementById('submitPassBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
+
+  var payload = {
+    direction: document.getElementById('p-direction').value,
+    gateNo: document.getElementById('p-gateNo').value,
+    passType: document.getElementById('p-passType').value,
+    visitorName: visitorName,
+    contactNo: document.getElementById('p-contactNo').value.trim(),
+    vehicleNo: document.getElementById('p-vehicleNo').value.trim(),
+    identityNo: document.getElementById('p-identityNo').value.trim(),
+    company: document.getElementById('p-company').value.trim(),
+    items: items,
+    companyTransfer: document.getElementById('p-companyTransfer').value,
+    storeIncharge: document.getElementById('p-storeIncharge').value.trim(),
+    invoiceDocNo: document.getElementById('p-invoiceDocNo').value.trim(),
+    grossWeight: document.getElementById('p-grossWeight').value,
+    tareWeight: document.getElementById('p-tareWeight').value,
+    netWeight: document.getElementById('p-netWeight').value,
+    transporterName: document.getElementById('p-transporterName').value.trim(),
+    consigneeAddress: document.getElementById('p-consigneeAddress').value.trim(),
+    username: SESSION.username,
+    role: SESSION.role,
+    fileBase64: capturedImage || ''
+  };
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-cloud-upload-alt"></i> SUBMIT GATE PASS';
+      if (res.success) {
+        showToast('Pass created: ' + res.passNo + ' (' + res.status + ')', 'success');
+        document.getElementById('passForm').reset();
+        removeCapturedPhoto();
+        calcNetWeight();
+        if (SESSION.role !== 'Security') { navToPane('pane-dashboard'); syncData(); }
+      } else {
+        showToast('Submission failed: ' + (res.message || 'Unknown error'), 'error');
+      }
+    })
+    .withFailureHandler(function(err) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-cloud-upload-alt"></i> SUBMIT GATE PASS';
+      showToast('Server Error: ' + err.message, 'error');
+    })
+    .createNewPass(payload);
+}
+
+function calcNetWeight() {
+  var g = parseFloat(document.getElementById('p-grossWeight').value) || 0;
+  var t = parseFloat(document.getElementById('p-tareWeight').value) || 0;
+  document.getElementById('p-netWeight').value = Math.max(0, g - t).toFixed(2);
+}
+
+function handlePassTypeFields() {
+  var type = document.getElementById('p-passType').value;
+  var isVisitor = type === 'Visitor';
+  ['p-grossWeight', 'p-tareWeight'].forEach(function(id) {
+    document.getElementById(id).disabled = isVisitor;
+    if (isVisitor) document.getElementById(id).value = '0.00';
+  });
+  if (isVisitor) document.getElementById('p-netWeight').value = '0.00';
+}
+
+// ════════════════════════════════════════════════════════════════
+// DATA SYNC
+// ════════════════════════════════════════════════════════════════
+function syncData() {
+  // FIX: don't skip for Security (they can view dashboard); just don't crash
+  showLoader();
+  google.script.run
+    .withSuccessHandler(function(res) {
+      hideLoader();
+      if (res.success) {
+        REGISTRY = res.registry || [];
+        updateDashboardMetrics(res.metrics);
+        buildCharts(res.chartData);
+        if (DIRECTION_FILTER) renderRegistry();
+      } else {
+        showToast('Sync failed: ' + (res.message || ''), 'error');
+      }
+    })
+    .withFailureHandler(function(err) { hideLoader(); showToast('Connection error: ' + err.message, 'error'); })
+    .fetchMatrixPackage();
+}
+
+function updateDashboardMetrics(m) {
+  if (!m) return;
+  var map = {
+    'm-inTotal': m.inTotal, 'm-inConfirmed': m.inConfirmed, 'm-inPending': m.inPending,
+    'm-outTotal': m.outTotal, 'm-outConfirmed': m.outConfirmed,
+    'm-rtbMatIn': m.rtbMatIn, 'm-nrtbMatIn': m.nrtbMatIn,
+    'm-rtbMatOut': m.rtbMatOut, 'm-nrtbMatOut': m.nrtbMatOut,
+    'm-rtbEquipOut': m.rtbEquipOut, 'm-nrtbEquipOut': m.nrtbEquipOut,
+    'm-visitorsIn': m.visitorsIn, 'm-vehiclesIn': m.vehiclesIn
+  };
+  Object.keys(map).forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = map[id] || 0;
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+// BULK DELETE
+// ════════════════════════════════════════════════════════════════
+function doBulkDelete() {
+  var selected = Array.from(document.querySelectorAll('.row-chk:checked')).map(function(cb) { return cb.value; });
+  if (!selected.length) { showToast('Select at least one record', 'warn'); return; }
+  if (!confirm('Permanently delete ' + selected.length + ' record(s)? This cannot be undone.')) return;
+  showLoader();
+  google.script.run
+    .withSuccessHandler(function(res) {
+      hideLoader();
+      if (res.success) { showToast(res.message || 'Records deleted', 'success'); syncData(); }
+      else showToast('Error: ' + (res.message || ''), 'error');
+    })
+    .withFailureHandler(function(err) { hideLoader(); showToast('Server error: ' + err.message, 'error'); })
+    .deletePasses(selected, SESSION.role);
+}
+
+// ════════════════════════════════════════════════════════════════
+// SCANNER
+// ════════════════════════════════════════════════════════════════
+function doScan() {
+  var token = (document.getElementById('scannerInput').value || '').trim();
+  if (!token) { showToast('Please enter a pass code', 'warn'); return; }
+  var resultDiv = document.getElementById('scanResult');
+  var tokenUpper = token.toUpperCase();
+
+  // Check visitor passes first
+  var vp = null;
+  for (var i = 0; i < VISITOR_REGISTRY.length; i++) {
+    if ((VISITOR_REGISTRY[i].PassNo||'').toUpperCase() === tokenUpper) { vp = VISITOR_REGISTRY[i]; break; }
+  }
+  if (vp) {
+    var isIn = (vp.Status||'IN').toUpperCase() === 'IN';
+    var vpno = vp.PassNo;
+    resultDiv.innerHTML =
+      '<div class="p-3 border rounded text-start" style="background:var(--bg)">' +
+      '<div class="d-flex align-items-center gap-2 mb-2">' +
+      (isIn ? '<span class="pill pill-visitor-in">IN</span>' : '<span class="pill pill-visitor-out">OUT</span>') +
+      '<code class="fw-bold" style="color:#059669">' + esc(vp.PassNo) + '</code>' +
+      '<span class="badge bg-light text-success border" style="font-size:10px">VISITOR PASS</span></div>' +
+      '<div style="font-size:13px"><strong>' + esc(vp.VisitorName) + '</strong> | ' + esc(vp.Company||'—') + ' | ' + esc(vp.GateNo||'Gate') + '<br>' +
+      '<span class="text-muted">In: ' + formatDateTime(vp.InTime) + '</span>' +
+      (vp.OutTime ? '<br><span class="text-muted">Out: ' + formatDateTime(vp.OutTime) + ' | ' + calcDuration(vp.InTime, vp.OutTime) + '</span>' : '') +
+      '</div><button class="btn-xs btn-xs-brand mt-2 view-scan-vp-btn"><i class="fas fa-eye"></i> View Details</button></div>';
+    resultDiv.querySelector('.view-scan-vp-btn').addEventListener('click', function() { openVisitorDetail(vpno); });
+    return;
+  }
+
+  // Check regular passes
+  var p = null;
+  for (var j = 0; j < REGISTRY.length; j++) {
+    if ((REGISTRY[j].PassNo||'').toUpperCase() === tokenUpper) { p = REGISTRY[j]; break; }
+  }
+  if (p) {
+    var ppno = p.PassNo;
+    resultDiv.innerHTML =
+      '<div class="p-3 border rounded text-start" style="background:var(--bg)">' +
+      '<div class="d-flex align-items-center gap-2 mb-2"><span class="pill ' + getStatusClass(p.Status) + '">' + esc(p.Status) + '</span>' +
+      '<code class="fw-bold" style="color:var(--brand)">' + esc(p.PassNo) + '</code></div>' +
+      '<div style="font-size:13px"><strong>' + esc(p.VisitorName) + '</strong> | ' + esc(p.PassType) + ' | ' + esc(p.GateNo||'Gate') + '<br>' +
+      '<span class="text-muted">' + esc(p.CreatedTime||'') + '</span></div>' +
+      '<button class="btn-xs btn-xs-brand mt-2 view-scan-p-btn"><i class="fas fa-eye"></i> View Details</button></div>';
+    resultDiv.querySelector('.view-scan-p-btn').addEventListener('click', function() { openPassDetail(ppno); });
+  } else {
+    resultDiv.innerHTML =
+      '<div class="p-3 border border-danger rounded" style="background:var(--danger-bg)">' +
+      '<i class="fas fa-times-circle text-danger me-2"></i>' +
+      '<strong style="color:var(--danger)">Pass Not Found</strong><br>' +
+      '<span style="font-size:12px;color:var(--text-2)">No record for: <code>' + esc(token) + '</code></span></div>';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// REPORTS
+// ════════════════════════════════════════════════════════════════
+function openReport(type) {
+  document.getElementById('reportPaneTitle').innerHTML = '<i class="fas fa-file-invoice"></i> ' + type + ' Report';
+  document.getElementById('reportBody').innerHTML = '<tr><td colspan="9" class="text-center py-4 text-muted">Set filters and click Generate.</td></tr>';
+  document.getElementById('reportCount').textContent = '';
+}
+
+function runReport() {
+  var from = document.getElementById('rep-from').value;
+  var to = document.getElementById('rep-to').value;
+  var status = document.getElementById('rep-status').value;
+  var direction = document.getElementById('rep-direction').value;
+  if (!from || !to) { showToast('Please select both date bounds', 'warn'); return; }
+  if (from > to) { showToast('From date cannot be after To date', 'warn'); return; }
+
+  showLoader();
+  setTimeout(function() {
+    hideLoader();
+    var tbody = document.getElementById('reportBody');
+    tbody.innerHTML = '';
+    var records = REGISTRY.filter(function(x) {
+      var d = (x.CreatedTime || '').split(' ')[0];
+      return d >= from && d <= to &&
+        (status === 'ALL' || (x.Status||'').toUpperCase() === status) &&
+        (direction === 'ALL' || x.Direction === direction);
+    });
+    document.getElementById('reportCount').textContent = records.length + ' records';
+    if (!records.length) {
+      tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-muted">No records in this range.</td></tr>';
+      return;
+    }
+    records.forEach(function(x, i) {
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + (i+1) + '</td>' +
+        '<td style="font-size:11px">' + esc(x.CreatedTime||'') + '</td>' +
+        '<td><strong style="font-family:var(--mono);font-size:11px">' + esc(x.PassNo||'') + '</strong></td>' +
+        '<td><span class="pill ' + (x.Direction==='IN'?'pill-in':'pill-out') + '">' + esc(x.Direction||'') + '</span></td>' +
+        '<td style="font-size:11px">' + esc(x.PassType||'') + '</td>' +
+        '<td>' + esc(x.VisitorName||'') + '</td>' +
+        '<td style="font-size:11px">' + esc(x.Company||'—') + '</td>' +
+        '<td><code style="font-size:11px">' + esc(x.VehicleNo||'—') + '</code></td>' +
+        '<td><span class="pill ' + getStatusClass(x.Status) + '">' + esc(x.Status||'') + '</span></td>';
+      tbody.appendChild(tr);
+    });
+    showToast('Report generated: ' + records.length + ' records', 'success');
+  }, 300);
+}
+
+function exportReportExcel() {
+  var from = document.getElementById('rep-from').value;
+  var to = document.getElementById('rep-to').value;
+  var status = document.getElementById('rep-status').value;
+  var direction = document.getElementById('rep-direction').value;
+  if (!from || !to) { showToast('Please select date range before exporting', 'warn'); return; }
+
+  var records = REGISTRY.filter(function(x) {
+    var d = (x.CreatedTime||'').split(' ')[0];
+    return d >= from && d <= to &&
+      (status === 'ALL' || (x.Status||'').toUpperCase() === status) &&
+      (direction === 'ALL' || x.Direction === direction);
+  });
+  if (!records.length) { showToast('No data in selected range', 'warn'); return; }
+
+  try {
+    showLoader();
+    var rows = records.map(function(x, idx) {
+      return {
+        'S.No': idx+1, 'Pass No': x.PassNo||'', 'Date / Time': x.CreatedTime||'',
+        'Direction': x.Direction||'', 'Gate No': x.GateNo||'', 'Pass Type': x.PassType||'',
+        'Visitor Name': x.VisitorName||'', 'Contact No': x.ContactNo||'', 'Vehicle No': x.VehicleNo||'',
+        'Identity No': x.IdentityNo||'', 'Company': x.Company||'', 'Items': x.Items||'',
+        'Status': x.Status||'', 'Created By': x.CreatedBy||'', 'Approved By': x.ApprovedBy||''
+      };
+    });
+    var ws = XLSX.utils.json_to_sheet(rows);
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'GatePass Data');
+    XLSX.writeFile(wb, 'GatePass_Report_' + from + '_to_' + to + '.xlsx');
+    hideLoader();
+    showToast('Exported ' + records.length + ' records', 'success');
+  } catch(err) {
+    hideLoader();
+    showToast('Export failed: ' + err.toString(), 'error');
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// TOAST
+// ════════════════════════════════════════════════════════════════
+function showToast(msg, type) {
+  type = type || 'info';
+  var icons = { success: 'fa-check-circle', error: 'fa-times-circle', info: 'fa-info-circle', warn: 'fa-exclamation-triangle' };
+  var colors = { success: 'var(--success)', error: 'var(--danger)', info: 'var(--brand)', warn: 'var(--warning)' };
+  var toast = document.createElement('div');
+  toast.className = 'toast-item ' + type;
+  toast.innerHTML =
+    '<i class="fas ' + (icons[type]||'fa-info-circle') + '" style="color:' + (colors[type]||'var(--brand)') + ';flex-shrink:0"></i>' +
+    '<span style="flex:1">' + String(msg) + '</span>' +
+    '<button onclick="this.parentElement.remove()" style="background:none;border:none;color:var(--text-3);cursor:pointer;padding:2px;font-size:16px;min-width:24px">&times;</button>';
+  document.getElementById('toastStack').appendChild(toast);
+  setTimeout(function() {
+    toast.style.opacity = '0';
+    toast.style.transition = '0.4s';
+    setTimeout(function() { if (toast.parentElement) toast.remove(); }, 400);
+  }, 5000);
+}
+
+function showLoader() { document.getElementById('globalLoader').classList.add('visible'); }
+function hideLoader() { document.getElementById('globalLoader').classList.remove('visible'); }
+</script>
+</body>
+</html>
